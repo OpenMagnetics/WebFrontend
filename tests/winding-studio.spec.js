@@ -760,6 +760,85 @@ test.describe('Winding Studio P0', () => {
     await ss(page, 'ws9-cleared');
   });
 
+  test('WS-29 builder: a section drawn into its neighbour pushes it aside (ABT #2598)', async ({ page }) => {
+    // The free transform used to accept a rectangle on top of the next section: WS-8's east drag
+    // laid the widened Primary over Secondary, the winder put both sections' turns on each other,
+    // the core-loss step refused them, and the covered boundary handle could no longer be grabbed
+    // (WS-8 then timed out under load, ABT #2299). Same fixture and the same two drags as WS-8.
+    test.setTimeout(180000);
+    await goToMagneticTool(page);
+    await injectMas(page, MULTICOLUMN_FIXTURE, { heal: false, mountFirst: true });
+    const studio = await openStudio(page);
+
+    const sectionRects = () => page.evaluate(() => {
+      const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+      if (pinia == null) return null;
+      const coil = pinia._s.get('mas').mas?.magnetic?.coil ?? {};
+      return (coil.sectionsDescription ?? [])
+        .filter((s) => s.type === 'conduction')
+        .map((s) => ({ name: s.name, winding: s.partialWindings[0].winding, window: s.windingWindow ?? 0, layers: (coil.layersDescription ?? []).filter((l) => l.type === 'conduction' && l.section === s.name).length, x: s.coordinates[0], y: s.coordinates[1], w: s.dimensions[0], h: s.dimensions[1] }));
+    });
+    await page.waitForFunction(() => {
+      const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+      if (pinia == null) return false;
+      return (pinia._s.get('mas').mas?.magnetic?.coil?.sectionsDescription ?? []).filter((s) => s.type === 'conduction').length === 2;
+    }, null, { timeout: 60000 });
+    const before = await sectionRects();
+    const primaryBefore = before.find((s) => s.winding === 'Primary');
+
+    await studio.locator('[data-cy$="-WindingStudio-section-Primary section 0"]').click({ force: true });
+    const south = studio.locator('[data-cy$="-WindingStudio-transform-s"]');
+    await expect(south).toBeVisible({ timeout: 5000 });
+    const sectionBox = await studio.locator('[data-cy$="-WindingStudio-transform-move"]').boundingBox();
+    const south_ = await south.boundingBox();
+    await page.mouse.move(south_.x + south_.width / 2, south_.y + south_.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(south_.x + south_.width / 2, south_.y + south_.height / 2 - sectionBox.height * 0.45, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction((heightBefore) => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const primary = (pinia._s.get('mas').mas?.magnetic?.coil?.sectionsDescription ?? []).find((s) => s.type === 'conduction' && s.partialWindings[0].winding === 'Primary');
+      return primary != null && primary.dimensions[1] < heightBefore * 0.7;
+    }, primaryBefore.h, { timeout: 60000 });
+
+    const east = studio.locator('[data-cy$="-WindingStudio-transform-e"]');
+    await expect(east).toBeVisible({ timeout: 5000 });
+    const east_ = await east.boundingBox();
+    await page.mouse.move(east_.x + east_.width / 2, east_.y + east_.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(east_.x + east_.width / 2 + Math.max(12, sectionBox.width * 1.2), east_.y + east_.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(() => {
+      const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+      if (pinia == null) return false;
+      const coil = pinia._s.get('mas').mas?.magnetic?.coil ?? {};
+      const primary = (coil.sectionsDescription ?? []).find((s) => s.type === 'conduction' && s.partialWindings[0].winding === 'Primary');
+      return primary != null && (coil.layersDescription ?? []).filter((l) => l.type === 'conduction' && l.section === primary.name).length >= 2;
+    }, null, { timeout: 60000 });
+
+    // The premise: the widened Primary reaches past where Secondary started.
+    const after = await sectionRects();
+    const primary = after.find((s) => s.winding === 'Primary');
+    const secondaryBefore = before.find((s) => s.winding === 'Secondary');
+    expect(primary.window).toBe(secondaryBefore.window);
+    expect(primary.x + primary.w / 2, 'the east drag must reach into the space Secondary held').toBeGreaterThan(secondaryBefore.x - secondaryBefore.w / 2 + 1e-5);
+
+    // No two conduction sections of one window overlap: Secondary was pushed aside.
+    const overlap = (a, b) => Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2) > 1e-6
+      && Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2) > 1e-6;
+    for (const a of after) {
+      for (const b of after) {
+        if (a.name < b.name && a.window === b.window) {
+          expect(overlap(a, b), `${a.name} and ${b.name} overlap`).toBe(false);
+        }
+      }
+    }
+    // The pushed section is a drawn rectangle from then on, so a later full wind keeps it aside.
+    const pinned = await page.evaluate(() => Object.keys(document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('windingStudio').customSectionRects));
+    expect(pinned).toEqual(expect.arrayContaining(after.map((s) => s.name)));
+    await ss(page, 'ws29-neighbour-pushed');
+  });
+
   test('WS-10 toroid: sector render + rotate drag re-winds at the new angle', async ({ page }) => {
     test.setTimeout(180000);
     const parsed = JSON.parse(fs.readFileSync(TOROIDAL_FIXTURE, 'utf-8'));
