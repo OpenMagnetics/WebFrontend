@@ -1,4 +1,4 @@
-import { checkAndFixMas, deepCopy, formatUnit } from 'WebSharedComponents/assets/js/utils.js'
+import { checkAndFixMas, deepCopy, formatUnit, normaliseMasEnumCasing } from 'WebSharedComponents/assets/js/utils.js'
 import { defaultOperatingPointExcitation, defaultOperatingConditions, powerMas, heatsinkInterfaceThermalResistance } from 'WebSharedComponents/assets/js/defaults.js'
 import { WaveformLabel } from 'WebSharedComponents/assets/ts/MAS.ts'
 import Ajv2020 from 'ajv/dist/2020'
@@ -805,8 +805,13 @@ function seedOperatingPoint(numberWindings) {
 }
 
 // Everything an imported document needs before the engine sees it that does not itself need
-// the engine: the legacy migrations, then the two schema-driven clean-ups.
+// the engine: the enum spellings, the legacy migrations, then the two schema-driven clean-ups.
 export function prepareMasForImport(mas, corrections = []) {
+    // Enum values in the spelling of MAS before its enum sweep (RFC 0007), e.g. shape family
+    // 'planar er' for 'planarER', take the current spelling here, before the engine sees them:
+    // the loader asks MKF about the shape and its family before checkAndFixMas runs, and MKF
+    // refused the old spelling, so every planar design saved before the sweep was refused.
+    normaliseMasEnumCasing(mas);
     migrateLegacyMas(mas, corrections);
     removeKeysTheSchemaDoesNotKnow(mas);
     quarantineInvalidOutputs(mas);
