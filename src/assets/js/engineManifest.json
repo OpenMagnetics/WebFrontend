@@ -1,15 +1,15 @@
 {
-  "mkf": "6ea91a089c4454bc11498f0f88ad42db642e46d4",
+  "mkf": "eb058ad60e91cc2e08ad35906c06779556b19885",
   "mas": "280cccadbae23a988ff773dd1ae9c1bb25e7a201",
   "peas": "aaa71c5c740615f97317bd9b248f001f0eff1ac0",
   "engines": {
     "libMKF.wasm.js": "eaf1a766a33eff81b6f3215705ab1739fc6e0045402b3b471101114bdb7048ab",
-    "libMKF.wasm.wasm": "cb129b41d419ab4f8a0cbb2c1645a3c2c32428cf1cb89557b076ec4355e59940",
+    "libMKF.wasm.wasm": "09dd4630c1b732481054a78ea08b52400301daac5d902038aea5bf77e5f86b72",
     "libCrossReferencers.wasm.js": "4ead07637cb254be26934ec0fc41046144ab658a3b5e385438fec548380e547f",
-    "libCrossReferencers.wasm.wasm": "ababa60225f9b8b0ee0cc9c4f225250b26dbe6d01a8ae21267cd9f7f332cdc96",
+    "libCrossReferencers.wasm.wasm": "369ee6918dfe3c74790cdde25ed7e24968b3992af18e2a588f740a79f3141fb4",
     "libInsulationCoordinator.wasm.js": "a117fbd827d83354e7c9654727c5f166edee2958dea1528f2b7f8d3ea630e68c",
-    "libInsulationCoordinator.wasm.wasm": "992904bb35df3e00ff2b7d23eed949ad2ebf19f5b1abcc1c5ed5719898736d8c",
+    "libInsulationCoordinator.wasm.wasm": "ad1d3a90613b5c160d052957cff7cc583aad1a4a26fba7e6fd9e071ca2de8deb",
     "../../../MagneticBuilder/src/assets/js/libMKF.wasm.js": "eaf1a766a33eff81b6f3215705ab1739fc6e0045402b3b471101114bdb7048ab",
-    "../../../MagneticBuilder/src/assets/js/libMKF.wasm.wasm": "cb129b41d419ab4f8a0cbb2c1645a3c2c32428cf1cb89557b076ec4355e59940"
+    "../../../MagneticBuilder/src/assets/js/libMKF.wasm.wasm": "09dd4630c1b732481054a78ea08b52400301daac5d902038aea5bf77e5f86b72"
   }
 }
