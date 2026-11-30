@@ -12,7 +12,7 @@
 // Format: 'YYYY-MM-DD'
 // When you make breaking changes to store fields, update this date to today's date.
 // All stores saved before this date will be automatically cleared.
-export const STORE_VERSION_DATE = '2026-11-29c-mkf-684dee02-wlm-7e51594-mas-280ccca-mvbpp-9f21465-kh-36ee490';
+export const STORE_VERSION_DATE = '2026-11-30-mkf-6ea91a08-wlm-7e51594-mas-280ccca-mvbpp-9f21465-kh-36ee490';
 
 // Key used in localStorage to track when stores were last saved
 const STORE_VERSION_KEY = 'openMagnetics_storeVersionDate';
