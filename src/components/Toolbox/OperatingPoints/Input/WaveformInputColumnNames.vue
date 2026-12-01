@@ -61,6 +61,9 @@ export default {
                 this.localData = aux;
                 this.blockingReboundsFrequency = true;
                 this.forceUpdateFrequency += 1;
+                // The refresh does not report back: hand the view the frequency it now shows,
+                // or an import would use the previous excitation's frequency.
+                this.frequencyChanged(newValue.frequency);
                 setTimeout(() => this.blockingReboundsFrequency = false, 10);
             }
         },
