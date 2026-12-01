@@ -33,10 +33,10 @@ async function history(page) {
 }
 
 function undoButton(page) {
-  return page.locator('button[title="Undo"], button[aria-label="Undo"], [data-cy$="-undo-button"]').first();
+  return page.locator('button[title="Undo"], button[aria-label="Undo"]').first();
 }
 function redoButton(page) {
-  return page.locator('button[title="Redo"], button[aria-label="Redo"], [data-cy$="-redo-button"]').first();
+  return page.locator('button[title="Redo"], button[aria-label="Redo"]').first();
 }
 
 test.describe('MB – history records design edits (ABT #1084)', () => {

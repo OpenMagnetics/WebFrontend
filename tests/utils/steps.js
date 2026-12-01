@@ -138,15 +138,6 @@ export async function runCoreAdviser(page, { timeoutMs = 120_000 } = {}) {
         await settleAnimations(page, 400);
       }
     }
-    // Backwards-compat: older builds exposed a tab button at this id; if
-    // it exists, click it as well. Harmless when absent.
-    const builderTab = page.locator(
-      '[data-cy="MagneticBuilder-magnetic-builder-button"]'
-    );
-    if (await builderTab.isVisible().catch(() => false)) {
-      await builderTab.click();
-      await settleAnimations(page, 300);
-    }
     const btn = coreAdviseBtn(page);
     try {
       await btn.waitFor({ state: 'visible', timeout: 15_000 });

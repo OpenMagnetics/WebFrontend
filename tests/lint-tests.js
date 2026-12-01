@@ -10,6 +10,8 @@
  *  - hardcoded localhost ports (`http://localhost:5173`, `:5174` etc.) — must use BASE_URL
  *  - headless violations (`headless: false`, `--headed`, `PWDEBUG`, `devtools: true`, `slowMo`)
  *  - `test.skip(true,` / `test.skip('...'` without an issue URL in the reason
+ *  - data-cy-contract: a `data-cy` id a test references that the app source cannot produce
+ *    (whole-repo check in tests/lint-data-cy-contract.js, not per line)
  *
  * Modes:
  *   --mode=warn   (default) print findings, exit 0
@@ -22,11 +24,13 @@
  * Usage:
  *   node tests/lint-tests.js              # warn (CI-safe during migration)
  *   node tests/lint-tests.js --mode=error # enforce (CI gate after Phase 5)
+ *   node tests/lint-tests.js --self-test-data-cy  # self-test of the data-cy matcher; exit 1 on failure
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runDataCyContract, summaryLines as dataCySummaryLines, selfTest as dataCySelfTest, RULE_ID as DATA_CY_RULE } from './lint-data-cy-contract.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,14 +40,32 @@ const REPO_ROOT = path.resolve(TESTS_DIR, '..');
 const args = process.argv.slice(2);
 const MODE = (args.find((a) => a.startsWith('--mode=')) || '--mode=warn').slice(7);
 
+if (args.includes('--self-test-data-cy')) {
+  const { ok, lines } = dataCySelfTest(REPO_ROOT);
+  console.log(`${DATA_CY_RULE} self-test: ${ok ? 'PASS' : 'FAIL'}`);
+  for (const line of lines) console.log(line);
+  process.exit(ok ? 0 : 1);
+}
+
 /* ── Allowlists ─────────────────────────────────────────────────────────── */
 
 // Phase 11: skip allowlist removed — ALL test.skip / test.fixme are now banned.
 
 /* ── Rules ──────────────────────────────────────────────────────────────── */
 
-/** A rule is checked per source line. `applies(file)` filters where it runs. */
+/**
+ * A rule is checked per source line. `applies(file)` filters where it runs. A rule without a
+ * `pattern` is a whole-repo check run after the per-line loop.
+ */
 const RULES = [
+  {
+    id: DATA_CY_RULE,
+    reason: 'The test references a data-cy id that no data-cy attribute / setAttribute of the app '
+          + 'source can produce (src, MagneticBuilder/src, WebSharedComponents). The element is gone '
+          + 'or renamed: fix the test or the app. See tests/lint-data-cy-contract.js.',
+    pattern: null,
+    applies: () => false,
+  },
   {
     id: 'no-waitForTimeout',
     reason: 'Use a real signal (waitForFunction/waitForSelector/waitForResponse). '
@@ -157,7 +179,7 @@ for (const file of listJsFiles(TESTS_DIR)) {
     const code = stripLineComments(raw);
 
     for (const rule of RULES) {
-      if (!rule.applies(file)) continue;
+      if (!rule.pattern || !rule.applies(file)) continue;
       const m = code.match(rule.pattern);
       if (!m) continue;
       if (rule.customValidate && !rule.customValidate(m)) continue;
@@ -172,6 +194,11 @@ for (const file of listJsFiles(TESTS_DIR)) {
   }
 }
 
+const dataCyRun = runDataCyContract(REPO_ROOT);
+for (const f of dataCyRun.findings) {
+  findings.push({ ...f, reason: RULES.find((r) => r.id === DATA_CY_RULE).reason });
+}
+
 /* ── Report ─────────────────────────────────────────────────────────────── */
 
 const byRule = new Map();
@@ -183,6 +210,8 @@ for (const f of findings) {
 const total = findings.length;
 const header = MODE === 'error' ? '\x1b[31mlint-tests\x1b[0m' : '\x1b[33mlint-tests\x1b[0m';
 console.log(`${header}: ${total} finding(s) across ${byRule.size} rule(s) [mode=${MODE}]\n`);
+for (const line of dataCySummaryLines(dataCyRun)) console.log(line);
+console.log('');
 
 for (const [ruleId, items] of [...byRule.entries()].sort((a, b) => b[1].length - a[1].length)) {
   const rule = RULES.find((r) => r.id === ruleId);
@@ -196,11 +225,13 @@ for (const [ruleId, items] of [...byRule.entries()].sort((a, b) => b[1].length -
   }
   for (const [file, fileItems] of byFile) {
     console.log(`  ${file}`);
-    for (const it of fileItems.slice(0, 10)) {
+    // every data-cy-contract finding is printed: each is a distinct id
+    const shown = ruleId === DATA_CY_RULE ? fileItems : fileItems.slice(0, 10);
+    for (const it of shown) {
       console.log(`    L${it.line.toString().padStart(4, ' ')}  ${it.snippet}`);
     }
-    if (fileItems.length > 10) {
-      console.log(`    … (${fileItems.length - 10} more in this file)`);
+    if (fileItems.length > shown.length) {
+      console.log(`    … (${fileItems.length - shown.length} more in this file)`);
     }
   }
   console.log('');

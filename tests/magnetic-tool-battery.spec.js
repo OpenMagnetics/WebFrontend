@@ -159,7 +159,7 @@ test.describe('Group B — Design Requirements', () => {
   test.beforeEach(async ({ page }) => {
     await openFresh(page);
     // Wait for DR to load
-    await softWaitFor(page.locator(`[data-cy="${DR_PFX}-Topology"]`), { timeout: 15000 });
+    await softWaitFor(page.locator(`[data-cy="${DR_PFX}-NumberWindings-container"]`), { timeout: 15000 });
   });
 
   test('B1: topology selector visible', async ({ page }) => {
@@ -174,7 +174,7 @@ test.describe('Group B — Design Requirements', () => {
   });
 
   test('B3: changing winding count makes turns ratios section appear', async ({ page }) => {
-    const windingsEl = page.locator(`[data-cy="${DR_PFX}-NumberWindings"]`);
+    const windingsEl = page.locator(`[data-cy="${DR_PFX}-NumberWindings-container"]`);
     await softWaitFor(windingsEl, { timeout: 10000 });
     const numInput = windingsEl.locator('input[type="number"]').first();
     if (await softVisible(numInput)) {
@@ -182,7 +182,7 @@ test.describe('Group B — Design Requirements', () => {
       await numInput.fill('3');
       await numInput.press('Tab');
       await pause(page, 600, 'mechanical: settle');
-      const turnsRatios = page.locator(`[data-cy="${DR_PFX}-TurnsRatios"]`);
+      const turnsRatios = page.locator(`[data-cy="${DR_PFX}-TurnsRatios-title"]`);
       await expect(turnsRatios).toBeVisible({ timeout: 5000 });
     }
     await ss(page, 'B3-turns-ratios');
@@ -498,14 +498,11 @@ test.describe('Group G — Magnetic Builder step', () => {
     }, parsed);
     await pause(page, 2500, 'mechanical: settle');
     // BasicCoilSelector / PlanarCoilSelector both have ShowParasiticsView + ToggleTemperaturePlot
-    // BasicCoilSubmenu has Customize (wound only)
     const parasiticsBtn = page.locator('[data-cy$="-Coil-ShowParasiticsView-button"]').first();
-    const customizeBtn  = page.locator('[data-cy$="-Coil-Customize-button"]').first();
     const tempBtn       = page.locator('[data-cy$="-Coil-ToggleTemperaturePlot-button"]').first();
     let vis = false;
     for (let i = 0; i < 3 && !vis; i++) {
       vis = await softVisible(parasiticsBtn, 5000) ||
-            await softVisible(customizeBtn, 2000) ||
             await softVisible(tempBtn, 2000);
       if (!vis) await pause(page, 2000, 'mechanical: settle');
     }

@@ -48,7 +48,7 @@ test('duty cycle 94.37% does not round after changing current', async ({ page })
     await dutyCycleInput.press('Tab');
     await pause(page, 300, 'mechanical: settle');
 
-    const peakToPeakInput = page.locator('[data-cy$="-current-peakToPeak-number-input"] input').first();
+    const peakToPeakInput = page.locator('[data-cy$="-current-PeakToPeak-number-input"] input').first();
     const peakVisible = await softVisible(peakToPeakInput, 2000);
 
     if (peakVisible) {
