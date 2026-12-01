@@ -1646,7 +1646,7 @@ export default {
             >
               <i class="pi pi-copy"></i>
             </button>
-            <pre class="p-3 rounded" :style="{ background: 'rgba(var(--p-black-rgb), 0.5)', color: 'var(--p-light)', maxHeight: '60vh', overflow: 'auto', fontSize: '0.75rem', fontFamily: 'monospace', border: '1px solid rgba(var(--p-white-rgb), 0.1)', paddingTop: '40px' }"><code>{{ spiceCode }}</code></pre>
+            <pre class="p-3 rounded" :style="{ background: 'rgba(var(--p-black-rgb), 0.5)', color: 'var(--p-white)', maxHeight: '60vh', overflow: 'auto', fontSize: '0.75rem', fontFamily: 'monospace', border: '1px solid rgba(var(--p-white-rgb), 0.1)', paddingTop: '40px' }"><code>{{ spiceCode }}</code></pre>
           </div>
         </div>
         <div class="modal-footer" :style="{ borderTop: '1px solid rgba(var(--p-white-rgb), 0.1)' }">
