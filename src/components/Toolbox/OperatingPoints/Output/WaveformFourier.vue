@@ -9,9 +9,15 @@ import { themeColor, themeRgba, themeVarRgba, chartTooltipTheme, seriesLabelColo
 </script>
 
 <script>
+import { toRaw } from 'vue'
 
 var options = {};
 var chart = null;
+// The waveform each signal's stored harmonics were last checked against. Harmonics are derived from the waveform again
+// only when that waveform changes: opening this view or selecting another winding re-reads a signal, it does not edit
+// it, and must not replace its harmonics (a list typed in the harmonics view) with the FFT of the waveform built from them.
+// A signal seen for the first time keeps the harmonics stored with it; one without harmonics gets them from its waveform.
+const harmonicsSourceWaveform = new WeakMap();
 var harmonicsFrequencies = [];
 
 export default {
@@ -364,6 +370,16 @@ export default {
                 // whose voltage has not been generated). Passing undefined
                 // reached WASM as a non-string and errored on every render;
                 // the chart refreshes once the waveform exists (ABT #345).
+                return;
+            }
+            const signal = toRaw(this.modelValue[signalDescriptor]);
+            const waveformKey = JSON.stringify(signal.waveform);
+            const checkedAgainst = harmonicsSourceWaveform.get(signal);
+            harmonicsSourceWaveform.set(signal, waveformKey);
+            if (signal.harmonics != null && (checkedAgainst === undefined || checkedAgainst === waveformKey)) {
+                if (chart != null) {
+                    this.updateChart();
+                }
                 return;
             }
             try {

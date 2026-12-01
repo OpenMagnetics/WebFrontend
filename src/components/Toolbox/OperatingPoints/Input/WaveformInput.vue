@@ -38,9 +38,15 @@ export default {
     data() {
         const errorMessages = '';
         const forceUpdate = 0;
+        const processed = this.modelValue?.[this.signalDescriptor]?.processed;
+        // The values last shown in the inputs, from the signal or typed. The inputs answer every forceUpdate (a winding
+        // selected, the view opened) with an 'update' carrying the value they were just given: that is a re-read, not an
+        // edit, and must not rebuild the signal (it replaced a typed harmonics list with a re-synthesised waveform's).
+        const shown = { peakToPeak: processed?.peakToPeak, offset: processed?.offset, label: processed?.label };
         return {
             errorMessages,
             forceUpdate,
+            shown,
         }
     },
     computed: {
@@ -67,23 +73,43 @@ export default {
     watch: {
         'modelValue.current.processed'(newValue, oldValue) {
             if (this.signalDescriptor == 'current'){
+                this.rememberShown(newValue);
                 this.forceUpdate += 1
             }
         },
         'modelValue.voltage.processed'(newValue, oldValue) {
             if (this.signalDescriptor == 'voltage'){
+                this.rememberShown(newValue);
                 this.forceUpdate += 1
             }
         },
+        'modelValue'(newValue, oldValue) {
+            this.rememberShown(newValue?.[this.signalDescriptor]?.processed);
+        },
     },
     methods: {
+        rememberShown(processed) {
+            this.shown = { peakToPeak: processed?.peakToPeak, offset: processed?.offset, label: processed?.label };
+        },
         peakToPeakChanged(value) {
+            if (value == this.shown.peakToPeak) {
+                return;
+            }
+            this.shown.peakToPeak = value;
             this.$emit("peakToPeakChanged");
         },
         offsetChanged(value) {
+            if (value == this.shown.offset) {
+                return;
+            }
+            this.shown.offset = value;
             this.$emit("offsetChanged");
         },
         labelChanged(value) {
+            if (value == this.shown.label) {
+                return;
+            }
+            this.shown.label = value;
             this.$emit("labelChanged");
         },
     }
