@@ -132,17 +132,11 @@ export default {
         // whose input voltage is empty throws the message the wizard shows (ABT #2160).
         const desiredDutyCycle = khDesiredDutyCycle(this.localData.inputVoltage, this.localData.dutyCycle);
         if (desiredDutyCycle) aux['desiredDutyCycle'] = desiredDutyCycle;
-        const secondaryTurnsRatios = this.localData.outputsParameters.map(e => e.turnsRatio);
-        // Single-Switch Forward requires an extra leading turns ratio for the
-        // demagnetization winding (1:1 with primary is the standard choice).
-        // Two-Switch Forward and Active Clamp Forward use one ratio per output.
-        if (this.converterName === 'Single-Switch Forward') {
-          aux['desiredTurnsRatios'] = [1.0, ...secondaryTurnsRatios];
-        } else {
-          aux['desiredTurnsRatios'] = secondaryTurnsRatios;
-        }
-      } else {
-        aux['maximumDutyCycle'] = this.localData.maximumDutyCycle;
+        // One typed Np/Ns per output. The Single-Switch Forward's 1:1 demagnetization winding is not
+        // a typed ratio: the runtime puts it ahead of the outputs' (kirchhoffRuntime.js,
+        // KH_TURNS_RATIO_AT_INDEX_1). Sending it here as well made it the secondary's ratio, so a
+        // typed ratio was dropped and the secondary came out 1:1 with the primary.
+        aux['desiredTurnsRatios'] = this.localData.outputsParameters.map(e => e.turnsRatio);
       }
       const auxOp = { outputVoltages: [], outputCurrents: [] };
       this.localData.outputsParameters.forEach(e => { auxOp.outputVoltages.push(e.voltage); auxOp.outputCurrents.push(e.current); });
