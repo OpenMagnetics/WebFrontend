@@ -14,7 +14,7 @@ import { defaultForwardWizardInputs, defaultDesignRequirements, minimumMaximumSc
 import ConverterWizardBase from './ConverterWizardBase.vue'
 import KhDiagnosticsPanel from './KhDiagnosticsPanel.vue'
 import CompactVoltageInput from './CompactVoltageInput.vue'
-import { khDesiredDutyCycle, dutyCycleWithoutInputVoltageMessage } from 'WebSharedComponents/assets/js/kirchhoffRuntime'
+import { khDesiredDutyCycle, dutyCycleWithoutInputVoltageMessage, khEngineErrorFor } from 'WebSharedComponents/assets/js/kirchhoffRuntime'
 import { tooltipsConverterWizards, dropdownLabelsConverterWizards } from 'WebSharedComponents/assets/js/texts'
 </script>
 
@@ -56,6 +56,7 @@ export default {
             errorMessage,
             simulatingWaveforms: false,
             waveformError: "",
+            outputsRenderKey: 0,
             waveformSource: "", // 'simulation' or 'analytical'
             simulatedOperatingPoints: [],
             designRequirements: null,
@@ -70,6 +71,19 @@ export default {
         }
     },
     computed: {
+        // The engine refused the typed Np/Ns because the demagnetizing winding cannot reset the core at the duty it
+        // needs (Kirchhoff KirchhoffErrorCode FORWARD_DUTY_ABOVE_RESET_LIMIT): offer the largest Np/Ns that resets
+        // at that input. Decided on the engine's code, never on its message.
+        resetLimitOffer() {
+            const error = khEngineErrorFor(this.waveformError);
+            if (error?.code !== 'FORWARD_DUTY_ABOVE_RESET_LIMIT') return null;
+            const { required, limit, maximumTurnsRatio } = error.data;
+            if (![required, limit, maximumTurnsRatio].every(Number.isFinite)) {
+                throw new Error('FORWARD_DUTY_ABOVE_RESET_LIMIT arrived without its required duty, limit and maximum turns ratio');
+            }
+            // Rounded down, so the offered ratio stays inside the limit.
+            return { required, limit, turnsRatio: Math.floor(maximumTurnsRatio * 1000) / 1000 };
+        },
         // Negative output rails (ABT #904). All three forward variants are supported engine-side now:
         // active clamp joined once it was clear its synchronous rectifier is no obstacle — the emitted
         // ideal switches are controlled by (gate, 0), independent of their power terminals, so the
@@ -214,6 +228,14 @@ export default {
     },
     getInsulationType() { return this.localData.insulationType; },
 
+            applyResetLimitTurnsRatio() {
+                this.localData.outputsParameters[0].turnsRatio = this.resetLimitOffer.turnsRatio;
+                // The output rows keep their own copy of the value they show: re-render them so the field shows
+                // the applied ratio, not the refused one.
+                this.outputsRenderKey += 1;
+                this.waveformError = '';
+                this.updateErrorMessage();
+            },
             updateErrorMessage() {
             this.errorMessage = "";
             // A duty typed for an input voltage the user did not enter belongs to no operating point.
@@ -458,6 +480,15 @@ export default {
           :textColor="$styleStore.wizard.inputTextColor"
           @update="updateErrorMessage"
         />
+        <div v-if="resetLimitOffer" class="mt-2" :data-cy="dataTestLabel + '-ResetLimitOffer'"
+          :style="{ fontSize: $styleStore.wizard.inputLabelFontSize, color: $styleStore.wizard.inputTextColor }">
+          This Np/Ns needs a duty of {{ resetLimitOffer.required.toFixed(3) }}, above the {{ resetLimitOffer.limit.toFixed(3) }}
+          the demagnetizing winding can reset.
+          <button type="button" class="btn btn-sm ml-1" :style="$styleStore.wizard.addButton"
+            :data-cy="dataTestLabel + '-ResetLimitOffer-apply'" @click="applyResetLimitTurnsRatio">
+            Use Np/Ns {{ resetLimitOffer.turnsRatio }}
+          </button>
+        </div>
       </div>
     </template>
 
@@ -553,7 +584,7 @@ export default {
           @update="updateNumberOutputs"
         />
       </div>
-      <div v-for="(datum, index) in localData.outputsParameters" :key="'output-' + index" class="mb-2">
+      <div v-for="(datum, index) in localData.outputsParameters" :key="'output-' + outputsRenderKey + '-' + index" class="mb-2">
         <template v-if="localData.designLevel == 'I know the design I want'">
           <PairOfDimensions
             :names="['voltage', 'current']"
