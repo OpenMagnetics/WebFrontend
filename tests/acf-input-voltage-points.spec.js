@@ -101,8 +101,10 @@ test.describe('One operating point per entered input voltage', () => {
 
     const points = await readPoints(page);
     expect(points.map((p) => p.inputVoltage)).toEqual([24, 125]);
-    expect(points[0].dutyCycle).toBeCloseTo(0.575, 2);
-    expect(points[1].dutyCycle).toBeCloseTo(0.110, 2);
+    // D = Np/Ns (Vo + Vd) / Vin with the synchronous rectifier's own drop Vd = Io x 10 mOhm = 0.24 V: the ACF has
+    // no output diode, so the 0.7 V typed above does not size it (Kirchhoff deccfa3; was (13 + 0.8)/24 = 0.575).
+    expect(points[0].dutyCycle).toBeCloseTo(13.24 / 24, 3);
+    expect(points[1].dutyCycle).toBeCloseTo(13.24 / 125, 3);
     for (const p of points) {
       expect(p.forcedDutyCycle, `${p.name}: no duty was typed, so none is pinned`).toBeNull();
       expect(p.magnetizingInductance).toBeCloseTo(50e-6, 12);

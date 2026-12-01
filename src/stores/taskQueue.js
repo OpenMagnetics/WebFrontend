@@ -1672,7 +1672,9 @@ export const useTaskQueueStore = defineStore('taskQueue', {
             const mkf = await waitForKirchhoff();
             await mkf.ready;
 
-            const result = await mkf.component_waveforms(JSON.stringify(tas), '{"origin":"REQUIREMENTS"}');
+            // The window: Kirchhoff's 'auto' reads the last switching period of a DC converter and, for a
+            // line-frequency one (PFC, Vienna), the period at the line-current peak, where the switching ripple is.
+            const result = await mkf.component_waveforms(JSON.stringify(tas), '{"origin":"REQUIREMENTS"}', '{"at":"auto"}');
             if (typeof result === 'string' && result.startsWith('Exception')) {
                 setTimeout(() => { this.componentWaveformsCalculated(false, result); }, this.task_standard_response_delay);
                 throw new Error(result);
