@@ -1,12 +1,31 @@
 <script setup>
 import EngineLogButton from './EngineLogButton.vue'
+import { designFlow, toggleDesignFlow, DesignFlow } from '../assets/js/designFlow.js'
 </script>
 
 <script>
 const CONSENT_KEY = 'om_cookie_consent';
+// Easter egg: five clicks on the footer logo within this time switch between the classic builder and
+// the Build bench of the design-flow redesign.
+const EGG_CLICKS = 5;
+const EGG_WINDOW_MS = 2500;
 
 export default {
+    data() {
+        return { eggClicks: [], eggMessage: '' };
+    },
     methods: {
+        async logoClicked() {
+            const now = Date.now();
+            this.eggClicks = this.eggClicks.filter((t) => now - t < EGG_WINDOW_MS).concat(now);
+            if (this.eggClicks.length < EGG_CLICKS) return;
+            this.eggClicks = [];
+            const flow = toggleDesignFlow();
+            this.eggMessage = flow === DesignFlow.Bench ? 'Build bench on' : 'Classic builder on';
+            setTimeout(() => { this.eggMessage = ''; }, 3000);
+            if (flow === DesignFlow.Bench) await this.$router.push(`${import.meta.env.BASE_URL}build`);
+            else if (this.$route.name === 'BuildBench') await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
+        },
         resetConsent() {
             localStorage.removeItem(CONSENT_KEY);
             window.dispatchEvent(new Event('om-reset-consent'));
@@ -19,11 +38,14 @@ export default {
     <footer class="om-footer">
         <div class="om-footer-bar">
             <div class="om-footer-left">
-                <img src="/images/newLogo.png" width="22" height="15" alt="OpenMagnetics Logo">
+                <button class="om-footer-egg" data-cy="Footer-design-flow-switch" :aria-pressed="designFlow === DesignFlow.Bench" @click="logoClicked">
+                    <img src="/images/newLogo.png" width="22" height="15" alt="OpenMagnetics Logo">
+                </button>
                 <span class="om-footer-name">OpenMagnetics</span>
                 <span class="om-footer-sep">·</span>
                 <span class="om-footer-copy">© 2022–{{ new Date().getFullYear() }}</span>
                 <EngineLogButton placement="footer" />
+                <span v-if="eggMessage" class="om-footer-egg-msg" role="status" data-cy="Footer-design-flow-message">{{ eggMessage }}</span>
             </div>
 
             <div class="om-footer-links">
@@ -132,4 +154,16 @@ export default {
     background: rgba(var(--p-primary-rgb), 0.07);
 }
 
+.om-footer-egg {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: default;
+    line-height: 0;
+}
+
+.om-footer-egg-msg {
+    font-size: 0.74rem;
+    color: var(--p-primary);
+}
 </style>

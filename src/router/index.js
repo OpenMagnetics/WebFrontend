@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { isBench } from '../assets/js/designFlow.js'
 
 const routes = [
     {
@@ -30,6 +31,14 @@ const routes = [
         path: '/magnetic_tool',
         name: 'MagneticTool',
         component: () => import('../views/MagneticTool.vue')
+    },
+    {
+        // The Build bench of the design-flow redesign. Reached only when the easter egg in the footer
+        // switched this browser to the bench; otherwise the classic builder opens.
+        path: '/build',
+        name: 'BuildBench',
+        component: () => import('../views/BuildBench.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
     },
     {
         // Winding Studio dev harness (winding-studio feature branch): mounts

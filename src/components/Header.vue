@@ -9,6 +9,8 @@ import { defineAsyncComponent } from "vue";
 import { useElementVisibility  } from '@vueuse/core'
 import { ref } from 'vue'
 import { startTourForContext } from '../tours'
+import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
+const baseUrl = import.meta.env.BASE_URL
 import '../assets/scss/custom.scss'
 </script>
 
@@ -500,6 +502,16 @@ export default {
                             </button>
                         </li>
                       </ul>
+                    </li>
+                    <li v-if="designFlow === DesignFlow.Bench && $route.name != 'BuildBench'" class="nav-item">
+                        <button
+                            data-cy="Header-build-bench-link"
+                            :class="headerTogglerIsVisible? 'w-100' : 'mx-1' "
+                            class="nav-link w-100 px-2"
+                            @click="$router.push(`${baseUrl}build`)"
+                        >
+                            <i class="mr-2 pi pi-objects-column"></i>{{'Build bench'}}
+                        </button>
                     </li>
                     <li v-if="$stateStore.isAnyDesignLoaded() && $route.name != 'MagneticTool'" class="nav-item">
                         <span class="nav-item">
