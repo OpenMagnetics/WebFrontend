@@ -21,6 +21,7 @@
  *
  * The fixture is a wound ETD 49 inductor; each test changes in memory only what the report was about.
  */
+import { loadMasFile, storylineSteps } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
@@ -36,7 +37,7 @@ async function loadDesign(page, testInfo, edit) {
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(file);
+  await loadMasFile(page, file);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),
@@ -61,7 +62,7 @@ test('INFO-2276: a design with the old Heatsink cooling opens with Core and Coil
   expect(cooling.interfaceThermalResistance, 'the interface the Heatsink option writes').toBe(1e-4);
 
   // Op. Points shows it as a pad datasheet gives it, editable.
-  await page.locator('.storyline-step').filter({ hasText: /Op.*Points/i }).first().click();
+  await storylineSteps(page).filter({ hasText: /Op.*Points/i }).first().click();
   const interfaceRth = page.locator('[data-cy$="-ConditionsHeatsinkInterfaceRth-number-input"] input').first();
   await expect(interfaceRth).toBeVisible({ timeout: 30000 });
   await expect(interfaceRth).toHaveValue(/^1(\.0*)?$/);

@@ -4,6 +4,7 @@
  * pointers and parameters ("/magnetic/core/functionalDescription/gapping/0/length must be > 0
  * {"comparison":">","limit":0}"), which reached users until 2026-10-28.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
@@ -19,7 +20,7 @@ test('LOADMAS-SCHEMA-1: a schema-invalid file is refused naming the part, the fi
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
   const dialog = page.waitForEvent('dialog', { timeout: 60000 });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name: 'zero_gap.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mas)),
   });
   const shown = await dialog;
@@ -45,7 +46,7 @@ test('LOADMAS-SCHEMA-2: a winding with one connection is refused, saying how to 
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
   const dialog = page.waitForEvent('dialog', { timeout: 60000 });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name: 'one_connection.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mas)),
   });
   const shown = await dialog;

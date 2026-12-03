@@ -3,6 +3,7 @@
  * another winding showed zeros marked Outdated (Alf, 2026-11-05). Resimulate now computes every
  * winding's Wire Info, and switching shows that winding's result while its inputs are unchanged.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 
@@ -12,7 +13,7 @@ test('WIRE-INFO-ALL: after Resimulate every winding shows its Wire Info, not Out
   test.setTimeout(180000);
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
 
   const wireInfo = page.locator('.wireinfo-panel').first();

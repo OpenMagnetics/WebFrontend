@@ -9,6 +9,7 @@
  *
  * Fixture: PQ 27/15 in material 95 (Steinmetz fitted 100-500 kHz) at 1 MHz.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogRecords, BUILDER_SOURCES } from './utils/index.js';
@@ -21,7 +22,7 @@ async function openApp(page) {
 }
 
 async function loadFixtureIntoBuilder(page) {
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+    await loadMasFile(page, FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     await page.evaluate(() => {
         document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore.setCurrentToolSubsection('magneticBuilder');

@@ -18,6 +18,7 @@
  * testing download() in isolation, since download() touches document/Blob
  * APIs that only behave identically to production inside a real browser.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, pause } from './utils.js';
@@ -37,7 +38,7 @@ test.describe('MAS export — UTF-8 encoding', () => {
     }
 
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(MAS_FIXTURE);
+    await loadMasFile(page, MAS_FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
     await pause(page, 3000, 'mechanical: settle');
 

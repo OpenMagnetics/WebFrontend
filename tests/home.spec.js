@@ -6,6 +6,7 @@
  * cookie banner, footer, and logo navigation.
  */
 
+import { continueDesignLink, newMagneticLink, newMagneticToggle } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, isBenign, screenshot, softVisible, pause } from './utils.js';
 
@@ -71,8 +72,8 @@ test.describe('Header — static links', () => {
 
   test('H6: New Magnetic menu offers manual design', async ({ page }) => {
     await openHome(page);
-    await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-    await expect(page.locator('[data-cy="Header-new-magnetic-link"]')).toBeVisible();
+    await newMagneticToggle(page).click();
+    await expect(newMagneticLink(page)).toBeVisible();
   });
 
   test('H7: Insulation Coordinator link visible', async ({ page }) => {
@@ -88,7 +89,7 @@ test.describe('Header — static links', () => {
 
   test('H8: Donate link has Liberapay href', async ({ page }) => {
     await openHome(page);
-    const link = page.locator('[data-cy="Header-donate-link"]');
+    const link = continueDesignLink(page);
     await expect(link).toBeVisible({ timeout: 10000 });
     const href = await link.getAttribute('href');
     expect(href).toContain('liberapay.com');
@@ -160,7 +161,7 @@ test.describe('Header — wizard dropdown', () => {
 
   test('H11: New Magnetic toggle exists in header', async ({ page }) => {
     await openHome(page);
-    const toggle = page.locator('[data-cy="Header-new-magnetic-toggle"]');
+    const toggle = newMagneticToggle(page);
     await expect(toggle).toBeVisible({ timeout: 10000 });
   });
 

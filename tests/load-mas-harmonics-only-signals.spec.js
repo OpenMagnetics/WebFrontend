@@ -7,6 +7,7 @@
  * every signal, so the MAS sentry refused the whole document. The loader now has MKF rebuild
  * those waveforms from the harmonics the file holds.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -33,7 +34,7 @@ test('LOADMAS-HARM-1: an operating point holding only harmonics loads, with its 
   const alerts = [];
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name: 'harmonics_only_operating_point.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(mas)),

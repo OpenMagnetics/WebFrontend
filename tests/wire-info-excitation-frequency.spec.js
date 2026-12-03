@@ -6,6 +6,7 @@
  * the same figures. Without a current, Wire Info has no current-dependent figures to show (it
  * showed an AC factor of 1.0 and losses of 0, which read as results).
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 
@@ -15,7 +16,7 @@ test('WIRE-INFO-FREQ: an open 128-sample current and the same current as closed 
   test.setTimeout(180000);
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
   await expect(page.locator('.wireinfo-panel').first()).toBeVisible({ timeout: 60000 });
 

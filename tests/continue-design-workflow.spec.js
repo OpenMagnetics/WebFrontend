@@ -11,6 +11,7 @@
  * The fix restores selectedWorkflow to 'design' whenever the active workflow
  * cannot host the magnetic builder.
  */
+import { continueDesignButton, storylineSteps } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { isBenign, pause } from './utils.js';
 
@@ -64,7 +65,7 @@ test.describe('Continue design restores workflow (ABT #161)', () => {
     // The tool area must actually render the builder UI (storyline steps),
     // not an empty main. Waiting for this also guarantees the MagneticTool
     // component has mounted and run its workflow-restore guard.
-    const storyline = page.locator('.storyline-step');
+    const storyline = storylineSteps(page);
     await expect(storyline.first(), 'the magnetic tool storyline must render (page is not blank)').toBeVisible({ timeout: 20000 });
     await pause(page, 500, 'settle after mount');
 
@@ -100,7 +101,7 @@ test.describe('Continue design restores workflow (ABT #161)', () => {
       return st && st.selectedWorkflow === 'insulationCoordinator';
     }, { timeout: 20000 });
     await page.goto(`${BASE}/magnetic_tool`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.storyline-step').first(), 'magnetic tool must mount').toBeVisible({ timeout: 20000 });
+    await expect(storylineSteps(page).first(), 'magnetic tool must mount').toBeVisible({ timeout: 20000 });
     await pause(page, 500, 'settle after mount (marks design loaded)');
 
     // Force the drifted state the ticket describes so the Continue button is
@@ -117,12 +118,12 @@ test.describe('Continue design restores workflow (ABT #161)', () => {
     await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     await pause(page, 800, 'home mount');
 
-    const continueBtn = page.locator('button.om-continue-btn').filter({ hasText: 'Continue design' }).first();
+    const continueBtn = continueDesignButton(page).first();
     await expect(continueBtn, 'Continue design button must be visible with a design loaded').toBeVisible({ timeout: 10000 });
     await continueBtn.click();
     await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
 
-    const storyline = page.locator('.storyline-step');
+    const storyline = storylineSteps(page);
     await expect(storyline.first(), 'the magnetic tool storyline must render after Continue').toBeVisible({ timeout: 20000 });
     await pause(page, 500, 'settle after mount');
 

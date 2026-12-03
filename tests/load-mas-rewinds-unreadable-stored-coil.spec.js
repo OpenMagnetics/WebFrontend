@@ -13,6 +13,7 @@
  * unchanged except that the layers of its insulation section 'Insulation between Primary and Secondary section 1'
  * are taken out of the stored layers description, as in the users' files.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogMessages } from './utils/index.js';
@@ -39,7 +40,7 @@ test('LOADMAS-COIL-4: a coil loaded with a stored layout MKF calls not processed
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(path);
+  await loadMasFile(page, path);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

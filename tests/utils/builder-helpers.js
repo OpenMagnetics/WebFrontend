@@ -9,6 +9,7 @@
  * swallow timeouts.
  */
 
+import { reviewSpecsBtn, storylineSteps } from './flowDriver.js';
 import { expect } from '@playwright/test';
 import { openWizard, runAnalytical, screenshot } from '../utils.js';
 import { pause } from './wait.js';
@@ -34,7 +35,7 @@ export async function goToBuilderStep(page, { openFn = null, setupFn = null } = 
   if (setupFn) await setupFn(page);
   await runAnalytical(page);
 
-  const reviewBtn = page.locator('button').filter({ hasText: 'Review Specs' }).first();
+  const reviewBtn = reviewSpecsBtn(page);
   await expect(reviewBtn, 'Review Specs button must be visible after analytical').toBeVisible({ timeout: 10000 });
   await expect(reviewBtn, 'Review Specs button must be enabled').toBeEnabled();
   await reviewBtn.click();
@@ -44,7 +45,7 @@ export async function goToBuilderStep(page, { openFn = null, setupFn = null } = 
   // Click "Magnetic Builder" storyline step. Storyline.vue renders step labels
   // as plain text inside .storyline-step divs. Label is "Magnetic.  Builder"
   // (with a period and non-breaking space).
-  const builderStep = page.locator('.storyline-step').filter({ hasText: /Magnetic.*Builder/i }).first();
+  const builderStep = storylineSteps(page).filter({ hasText: /Magnetic.*Builder/i }).first();
   await expect(builderStep, 'Magnetic Builder storyline step must be present').toBeVisible({ timeout: 10000 });
   await builderStep.click();
   await pause(page, 800, 'storyline step transition animation');

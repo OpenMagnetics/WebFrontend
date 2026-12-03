@@ -5,6 +5,7 @@
  * transformer still carrying them stopped loading ("not volt-second balanced", 2026-10-10).
  * The import migrates exactly those two waveforms and the design loads.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
 
@@ -17,7 +18,7 @@ test('LOADMAS-LEGACYV-1: a transformer saved with the old default voltages loads
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   page.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(LEGACY_TWO_WINDING);
+  await loadMasFile(page, LEGACY_TWO_WINDING);
   await page.waitForURL('**/magnetic_tool**', { timeout: 90000 });
   expect(alerts, 'the load is not refused').toEqual([]);
 

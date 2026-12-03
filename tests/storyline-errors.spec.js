@@ -11,6 +11,7 @@
  * "Design step" module in the Engine log, opened from the footer) and name
  * something the user can act on.
  */
+import { loadMasFile, nextToolButton } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { withPinia, engineLogMessages } from './utils/index.js';
@@ -53,7 +54,7 @@ test('Design Requirements names each blocking requirement @layout', async ({ pag
   expect(items.some(t => /Turns ratio for Secondary 0/i.test(t)), `items: ${JSON.stringify(items)}`).toBe(true);
 
   // Panel and button agree.
-  await expect(page.locator('[data-cy="magnetic-synthesis-next-tool-button"]').first()).toHaveText(/Fix Errors/i);
+  await expect(nextToolButton(page).first()).toHaveText(/Fix Errors/i);
 });
 
 test('Operating Points reasons reach the Engine log @layout', async ({ page }) => {
@@ -104,7 +105,7 @@ async function openSummary(page) {
 test('SUMMARY-STEP-1: a finished design reaches the Summary with nothing to fix @layout', async ({ page }) => {
   test.setTimeout(180000);
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(SUMMARY_FIXTURE);
+  await loadMasFile(page, SUMMARY_FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
   await expect.poll(() => withPinia(page, (pinia) => pinia._s.get('mas').mas.outputs.length),
     { message: 'the builder simulates the loaded design', timeout: 90000 }).toBeGreaterThan(0);

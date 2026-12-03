@@ -20,6 +20,7 @@
  *   {Coil,Core,MAS,Circuit-Simulators}-exports-modal-button
  *   {dataTestLabel}-download-button   (inside CoreStl/CoilWinding/etc. exporters)
  */
+import { storylineMagneticBuilderTab } from './flowDriver.js';
 import path from 'node:path';
 import os from 'node:os';
 import { test, expect } from '@playwright/test';
@@ -131,7 +132,7 @@ export async function runCoreAdviser(page, { timeoutMs = 120_000 } = {}) {
     // storyline step where BasicCoreSelector (with its Advise button)
     // is mounted. Storyline data-cy comes from toPascalCase(title) so
     // "Magnetic Builder" → "MagneticBuilder".
-    const storyBtn = page.locator('[data-cy="storyline-MagneticBuilder-button"]').first();
+    const storyBtn = storylineMagneticBuilderTab(page).first();
     if (await storyBtn.isVisible().catch(() => false)) {
       if (!(await storyBtn.isDisabled())) {
         await storyBtn.click();

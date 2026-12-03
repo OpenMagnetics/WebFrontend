@@ -11,6 +11,7 @@
  * the state store.
  */
 
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, pause } from './utils.js';
@@ -41,7 +42,7 @@ test.describe('Specifications report — escaping', () => {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 45000 });
     await pause(page, 800, 'mechanical: settle');
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(fixture);
+    await loadMasFile(page, fixture);
     await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
     await pause(page, 3500, 'mechanical: settle');
 
@@ -78,7 +79,7 @@ test.describe('Specifications report — escaping', () => {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 45000 });
     await pause(page, 800, 'mechanical: settle');
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(BASE_FIXTURE);
+    await loadMasFile(page, BASE_FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
     await pause(page, 3500, 'mechanical: settle');
     await page.evaluate(() => {

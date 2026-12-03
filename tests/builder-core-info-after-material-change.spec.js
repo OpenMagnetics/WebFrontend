@@ -11,6 +11,7 @@
  * Now each simulation prices one copy of the design, and Core Info prices the core again whenever the coil
  * is wound. Its figures after a material change are therefore those Resimulate gives for the same design.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 import { installActivityProbe, activityMark, waitForIdle } from './utils/activity.js';
@@ -34,7 +35,7 @@ test('INFO-2280: after a material change Core Info shows what Resimulate gives f
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const loadMark = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
   expect(alerts, 'the load is not refused').toEqual([]);
   await waitForIdle(page, { since: loadMark, quietMs: 4000, timeout: 200000, label: 'the loaded design' });

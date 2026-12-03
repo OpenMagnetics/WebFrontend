@@ -14,6 +14,7 @@
  * assertion if the richer UI doesn't hydrate.
  */
 
+import { loadMasFile, masFileInput, nextToolButton } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, screenshot, pause } from './utils.js';
@@ -49,7 +50,7 @@ test.describe('File uploads — MAS JSON import (Header)', () => {
 
   test('FU-MAS1: Load MAS input exists in the Header', async ({ page }) => {
     await goToRoute(page, '/');
-    const input = page.locator('[data-cy="Header-Load-MAS-file-button"]');
+    const input = masFileInput(page);
     // Hidden file input is not "visible" per Playwright; assert existence instead.
     await expect(input).toHaveCount(1);
   });
@@ -57,7 +58,7 @@ test.describe('File uploads — MAS JSON import (Header)', () => {
   test('FU-MAS2: uploading a MAS JSON populates the magnetic tool', async ({ page }) => {
     await goToRoute(page, '/');
 
-    const input = page.locator('[data-cy="Header-Load-MAS-file-button"]');
+    const input = masFileInput(page);
     await input.setInputFiles(MAS_FIXTURE);
 
     // MAS import navigates to /magnetic_tool (via Header.vue::readMASFile).
@@ -90,7 +91,7 @@ test.describe('File uploads — Circuit Simulator CSV (OperatingPoint)', () => {
    */
   async function reachOperatingPoint(page) {
     await goToRoute(page, '/');
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(MAS_FIXTURE);
+    await loadMasFile(page, MAS_FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
     await pause(page, 3500, 'mechanical: settle');
     if (!page.url().includes('magnetic_tool')) {
@@ -98,7 +99,7 @@ test.describe('File uploads — Circuit Simulator CSV (OperatingPoint)', () => {
     }
 
     // Advance past DesignRequirements to reach OperatingPoints step.
-    const continueBtn = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]');
+    const continueBtn = nextToolButton(page);
     await expect(continueBtn, 'DR continue button must be present').toBeVisible({ timeout: 10000 });
     if (!(await continueBtn.isDisabled())) {
       await continueBtn.click();

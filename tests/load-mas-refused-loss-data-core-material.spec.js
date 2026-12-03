@@ -14,6 +14,7 @@
  *
  * The fixture is a stored design from the corpus of saved web designs, copied unchanged.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -29,7 +30,7 @@ async function load(page) {
   const alerts = [];
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name: FIXTURE,
     mimeType: 'application/json',
     buffer: Buffer.from(fixtureText()),

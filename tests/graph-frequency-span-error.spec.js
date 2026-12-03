@@ -6,6 +6,7 @@
  * outside its measured span and says where: the graph draws that stretch
  * dashed and names the material and its measured span under the chart.
  */
+import { loadMasFile, masFileInput } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
@@ -23,8 +24,8 @@ test.describe('Builder graphs — frequency outside the material data', () => {
 
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').waitFor({ state: 'attached', timeout: 20000 });
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(fixture);
+        await masFileInput(page).waitFor({ state: 'attached', timeout: 20000 });
+        await loadMasFile(page, fixture);
         await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
         await page.evaluate(() => {
             const ss = document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore;

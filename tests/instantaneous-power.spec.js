@@ -11,6 +11,7 @@
  * works from the waveforms and throws specific MISSING_DATA messages instead.
  */
 
+import { newMagneticLink, newMagneticToggle, nextToolButton } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, pause } from './utils.js';
 
@@ -34,12 +35,12 @@ test.describe('Instantaneous power on the default manual operating point', () =>
 
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await pause(page, 800, 'mechanical: settle');
-    await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-    await page.locator('[data-cy="Header-new-magnetic-link"]').click();
+    await newMagneticToggle(page).click();
+    await newMagneticLink(page).click();
     await page.waitForURL('**/magnetic_tool**', { timeout: 45000 });
     await pause(page, 1500, 'mechanical: settle');
 
-    const continueButton = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]');
+    const continueButton = nextToolButton(page);
     await expect(continueButton).toBeEnabled({ timeout: 30000 });
     await continueButton.click();
 

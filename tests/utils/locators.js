@@ -21,10 +21,8 @@ export const analyticalBtn = (page) => page.locator('.sim-btn.analytical');
 export const simulatedBtn  = (page) => page.locator('.sim-btn.simulated');
 
 /** Top-of-wizard navigation buttons. */
-export const designMagneticBtn = (page) =>
-  page.locator('button').filter({ hasText: 'Design Magnetic' }).first();
-export const reviewSpecsBtn = (page) =>
-  page.locator('button').filter({ hasText: 'Review Specs' }).first();
+// Defined in flowDriver.js (the one module for navigation surfaces).
+export { designMagneticBtn, reviewSpecsBtn } from './flowDriver.js';
 
 /** Magnetic Tool: Adviser entry points. */
 export const magneticAdviserBtn = (page) =>

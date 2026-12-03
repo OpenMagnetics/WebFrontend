@@ -24,6 +24,7 @@
  * saved semi-shielded drum instead of picking it: the same PQ design changed to the DRS below in material 95, as
  * the builder exported it (tests/fixtures/drs4_95_two_winding_semishielded.json). DRUM-8 holds the rule itself.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogRecords } from './utils/index.js';
@@ -165,7 +166,7 @@ async function loadPq(page, testInfo, fixture = FIXTURE) {
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const mark = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(file);
+  await loadMasFile(page, file);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
   expect(alerts, 'the load is not refused').toEqual([]);
   await waitForIdle(page, { since: mark, quietMs: 3000, timeout: 240000, label: 'the PQ design' });

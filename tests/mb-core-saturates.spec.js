@@ -17,6 +17,7 @@
  *
  * It drives the real engine committed with the web.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 
@@ -28,7 +29,7 @@ async function loadDesign(page, consoleErrors) {
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

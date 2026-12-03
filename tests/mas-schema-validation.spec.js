@@ -8,6 +8,7 @@
  * deleted inputs and outputs, which MAS requires, so it never produced a valid
  * MAS file. These tests run the validator the app ships, in the page.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -116,7 +117,7 @@ test.describe('MAS schema validation (ABT #1388)', () => {
         }
 
         // Load the magnetic-only file back through Load MAS.
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(downloads.Magnetic);
+        await loadMasFile(page, downloads.Magnetic);
         await page.waitForFunction(() => {
             const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
             const shape = pinia._s.get('mas')?.mas?.magnetic?.core?.functionalDescription?.shape;

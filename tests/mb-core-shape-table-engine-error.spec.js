@@ -11,6 +11,7 @@
  * processAllCoresFromShapes does with an "Exception" reply (report it through the
  * (success, message) convention, then throw it).
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogRecords } from './utils/index.js';
@@ -26,7 +27,7 @@ test('SHAPETABLE-ERR: the shapes table window shows why the engine could not bui
 
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+    await loadMasFile(page, FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     await page.evaluate(() => {
         document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore.setCurrentToolSubsection('magneticBuilder');

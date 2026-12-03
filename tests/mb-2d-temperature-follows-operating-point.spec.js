@@ -12,6 +12,7 @@
  * copy of the first at a different ambient temperature, so both points draw a valid temperature
  * field and the two drawings must differ.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
@@ -52,7 +53,7 @@ test('MB-2D-OP-1: the 2D temperature plot is redrawn when another operating poin
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(fixture);
+  await loadMasFile(page, fixture);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

@@ -11,6 +11,7 @@
  *
  * With real winding off the stored layout is drawn as it is, with no warning.
  */
+import { loadMasFile, masFileInput } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogMessages } from './utils/index.js';
@@ -37,10 +38,10 @@ test.describe('2D real winding — a coil that does not fit', () => {
     test('2DRW-FIT-1: real winding on draws the overflowing coil, rings its escaping turns and shows why', async ({ page }) => {
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').waitFor({ state: 'attached', timeout: 20000 });
+        await masFileInput(page).waitFor({ state: 'attached', timeout: 20000 });
         await setRealWinding(page, false);
 
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(MAS_FIXTURE);
+        await loadMasFile(page, MAS_FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
         await page.evaluate(() => {
             const ss = document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore;

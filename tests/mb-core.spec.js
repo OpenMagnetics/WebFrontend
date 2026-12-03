@@ -13,6 +13,7 @@
  *   G – Core: Advanced Core Mode (Customize → submodes)
  */
 
+import { storylineSteps } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { isBenign, pause } from './utils.js';
 import { ss, goToBuilderStep, adviseCoreAndWait, adviseWireAndWait,
@@ -49,10 +50,10 @@ test.describe('MB – Group A – Navigation', () => {
     await goToBuilderStep(page);
     // Storyline labels use non-breaking spaces ("Design  Req.", "Op.  Points",
     // "Magnetic.  Builder"). Use permissive regexes.
-    await expect(page.locator('.storyline-step').filter({ hasText: /Design.*Req/i }).first()).toBeVisible();
-    await expect(page.locator('.storyline-step').filter({ hasText: /Op.*Points/i }).first()).toBeVisible();
-    await expect(page.locator('.storyline-step').filter({ hasText: /Magnetic.*Builder/i }).first()).toBeVisible();
-    await expect(page.locator('.storyline-step').filter({ hasText: /Summary/i }).first()).toBeVisible();
+    await expect(storylineSteps(page).filter({ hasText: /Design.*Req/i }).first()).toBeVisible();
+    await expect(storylineSteps(page).filter({ hasText: /Op.*Points/i }).first()).toBeVisible();
+    await expect(storylineSteps(page).filter({ hasText: /Magnetic.*Builder/i }).first()).toBeVisible();
+    await expect(storylineSteps(page).filter({ hasText: /Summary/i }).first()).toBeVisible();
     await ss(page, 'A3-storyline-steps');
   });
 

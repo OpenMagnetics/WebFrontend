@@ -11,6 +11,7 @@
  *   core losses failed with a bare "Exception: vector". The layout is now kept only when the other
  *   windings match the coil's.
  */
+import { newMagneticLink, newMagneticToggle, storylineMagneticBuilderTab, storylineOpPointsTab } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 import { pickOption, adviseCoreAndWait, adviseWireAndWait } from './utils/builder-helpers.js';
@@ -38,12 +39,12 @@ async function newTwoWindingMagnetic(page, useRealWindingGeometry) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction((value) => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('settings')?.magneticBuilderSettings?.useRealWindingGeometry === value, useRealWindingGeometry);
 
-  await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-  await page.locator('[data-cy="Header-new-magnetic-link"]').click();
+  await newMagneticToggle(page).click();
+  await newMagneticLink(page).click();
   await page.waitForURL('**/magnetic_tool**');
   await pickOption(page, 'DesignRequirements-NumberWindings', '2');
 
-  await page.locator('[data-cy="storyline-Op.Points-button"]').click();
+  await storylineOpPointsTab(page).click();
   await page.locator('[data-cy="OperatingPoint-source-Manual-button"]').filter({ hasText: /manually/i }).first().click();
   const reflect = page.locator('[data-cy="MagneticBuilder-OperatingPoints-operating-point-0-winding-1-reflect-button"]');
   await expect(reflect).toBeVisible({ timeout: 60000 });
@@ -53,7 +54,7 @@ async function newTwoWindingMagnetic(page, useRealWindingGeometry) {
     return mas.inputs.operatingPoints[0].excitationsPerWinding.length == 2;
   }, null, { timeout: 60000 });
 
-  await page.locator('[data-cy="storyline-MagneticBuilder-button"]').click();
+  await storylineMagneticBuilderTab(page).click();
 }
 
 test('NEWMAG-REAL-WINDING: Advise Core on a new two-winding magnetic winds no placeholder coil', async ({ page }) => {

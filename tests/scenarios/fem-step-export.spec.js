@@ -7,6 +7,7 @@
  * at 12 segments, named solids. It is slow on purpose (minutes on a five-turn ETD49 in the
  * browser engine), hence @heavy.
  */
+import { loadMasFile } from '../utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from '../_coverage.js';
 import { BASE_URL } from '../utils.js';
@@ -19,7 +20,7 @@ test.describe('FEM STEP export @heavy', () => {
         test.setTimeout(40 * 60 * 1000);
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+        await loadMasFile(page, FIXTURE);
         await page.waitForFunction(() => {
             const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
             return (pinia._s.get('mas')?.mas?.magnetic?.coil?.turnsDescription?.length ?? 0) > 0;

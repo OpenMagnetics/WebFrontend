@@ -5,6 +5,7 @@
  * (47).json). Loading such a file drops the margins that cannot fit their window and says so in the
  * Engine log (Alf, 2026-11-06: "Flag and clear on load").
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
 import { engineLogMessages } from './utils/engineLog.js';
@@ -16,7 +17,7 @@ test('LOADMAS-MARGINS-1: margins that cannot fit their window are removed on loa
   const alerts = [];
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(STALE_MARGINS);
+  await loadMasFile(page, STALE_MARGINS);
   await page.waitForURL('**/magnetic_tool**', { timeout: 90000 });
   expect(alerts, 'the load is not refused').toEqual([]);
 

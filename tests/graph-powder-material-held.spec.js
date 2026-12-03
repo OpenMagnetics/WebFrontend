@@ -8,6 +8,7 @@
  * Design: 04_forward_xfmr_e3216_n87.json (the GRAPH-ESTIMATED design) with its core material set to Kool Mµ 26 (tabulated to 27.2 MHz), so the
  * default span (1 kHz to 100 MHz) goes past the table.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { installActivityProbe } from './utils/activity.js';
@@ -34,7 +35,7 @@ test.describe('A powder material past its complex-permeability table (ABT #2542)
       await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
       const alerts = [];
       page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
-      await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+      await loadMasFile(page, FIXTURE);
       await Promise.race([
         page.waitForURL('**/magnetic_tool**', { timeout: 60000 }),
         page.waitForEvent('dialog', { timeout: 60000 }),

@@ -5,6 +5,7 @@
  * looked like it had done nothing. The header now says it is loading the file
  * for the whole wait, and the notice goes away when the design opens.
  */
+import { loadMasFile, masLoadProgress } from './utils/flowDriver.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './_coverage.js';
@@ -25,9 +26,9 @@ test('MASLOAD-2: the header says a MAS file is loading until the design opens', 
 
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(TOROID_MAS);
+  await loadMasFile(page, TOROID_MAS);
 
-  const notice = page.locator('[data-cy="Header-Load-MAS-progress"]');
+  const notice = masLoadProgress(page);
   await expect(notice).toBeVisible({ timeout: 10000 });
   await expect(notice).toContainText('toroidal_cmc_t2515.json');
 

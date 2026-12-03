@@ -8,6 +8,7 @@
  * wizard offers "Update the design's operating points (keeps the core and wires)", and "Continue design"
  * shows that the wizard has newer results. Nothing changes until the user clicks.
  */
+import { continueDesignUnappliedRuns } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { openWizard, runAnalytical, clickDesignMagnetic } from './utils/index.js';
 import { installActivityProbe, activityMark, waitForIdle } from './utils/activity.js';
@@ -73,7 +74,7 @@ for (const [linkCy, name] of [['SingleSwitchForward-link', 'Single-switch forwar
     const button = page.locator('[data-cy="wizard-update-design-button"]');
     await expect(button, 'the wizard offers to update the design').toBeVisible({ timeout: 60000 });
     expect(await masState(page), 'a run alone does not touch the design').toEqual(handedOff);
-    await expect(page.locator('[data-cy="Header-continue-design-unapplied-runs"]'), '"Continue design" says the wizard has newer results').toBeVisible();
+    await expect(continueDesignUnappliedRuns(page), '"Continue design" says the wizard has newer results').toBeVisible();
 
     const wizardPoints = await page.evaluate(() => {
       const base = [...document.querySelectorAll('*')].map((element) => element.__vueParentComponent).find((component) => component?.type?.name === 'ConverterWizardBase');
@@ -89,6 +90,6 @@ for (const [linkCy, name] of [['SingleSwitchForward-link', 'Single-switch forwar
       expect(updated.operatingPoints).toEqual(wizardPoints);
     }
     await expect(button).toHaveCount(0);
-    await expect(page.locator('[data-cy="Header-continue-design-unapplied-runs"]')).toHaveCount(0);
+    await expect(continueDesignUnappliedRuns(page)).toHaveCount(0);
   });
 }

@@ -7,6 +7,7 @@
  * same MAS, must accept them in wire Advise All and simulate.
  * Both with 0 console errors.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
 
@@ -24,7 +25,7 @@ function collectConsoleErrors(page) {
 async function loadMas(page, file, subsection) {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null, null, { timeout: 60000 });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(file);
+    await loadMasFile(page, file);
     await page.waitForURL('**/magnetic_tool**', { timeout: 90000 });
     await page.evaluate(`${gp}.$stateStore.setCurrentToolSubsection('${subsection}')`);
 }

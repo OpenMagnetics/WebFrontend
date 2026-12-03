@@ -13,6 +13,7 @@
  * client-side fallback, otherwise the test fails loudly.
  */
 
+import { nextToolButton, reviewSpecsBtn } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, isBenign, screenshot, openWizard, runAnalytical, pause } from './utils.js';
 
@@ -26,7 +27,7 @@ async function setupCompleteMagnetic(page) {
   await openWizard(page, BUCK_CY);
   await runAnalytical(page, 30000);
 
-  const reviewBtn = page.locator('button').filter({ hasText: 'Review Specs' }).first();
+  const reviewBtn = reviewSpecsBtn(page);
   await expect(reviewBtn, 'Buck analytical must produce Review Specs button').toBeVisible({ timeout: 15000 });
   await reviewBtn.click();
   await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
@@ -36,7 +37,7 @@ async function setupCompleteMagnetic(page) {
   }
 
   // Continue DR → OP
-  const continueBtn = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]');
+  const continueBtn = nextToolButton(page);
   await expect(continueBtn, 'DR continue button must exist').toBeVisible({ timeout: 10000 });
   if (!(await continueBtn.isDisabled())) await continueBtn.click();
   await pause(page, 1200, 'mechanical: settle');

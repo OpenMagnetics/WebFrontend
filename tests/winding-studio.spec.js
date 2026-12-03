@@ -17,6 +17,7 @@
  * WS-1/2 use the same Pinia injection setup as coil-plot-wasm.spec.js.
  */
 
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -981,7 +982,7 @@ test.describe('Winding Studio P0', () => {
     // quarantine + degenerate-proportion guard must recover the full coil.
     test.setTimeout(180000);
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(CORRUPT_TOROID_FIXTURE);
+    await loadMasFile(page, CORRUPT_TOROID_FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 45000 });
 
     await page.waitForFunction(() => {

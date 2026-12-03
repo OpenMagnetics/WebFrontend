@@ -1,3 +1,4 @@
+import { designMagneticBtn } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, softVisible, tryWaitForURL, pause } from './utils.js';
 
@@ -52,7 +53,7 @@ async function selectConfiguration(page, labelMatch) {
 }
 
 async function clickDesignMagnetic(page) {
-  const btn = page.locator('button').filter({ hasText: 'Design Magnetic' }).first();
+  const btn = designMagneticBtn(page);
   await btn.waitFor({ timeout: 5000 });
   await btn.click();
   await tryWaitForURL(page, '**/magnetic_tool**', 60000);

@@ -29,6 +29,7 @@
  * go into the catalog entry's optional `precondition(page)` hook, NOT into
  * a forked battery file.
  */
+import { designMagneticBtn, reviewSpecsBtn } from './flowDriver.js';
 import { test, expect } from '../_coverage.js';
 import {
   openWizard,
@@ -150,7 +151,7 @@ export function makeBatterySpec(wizard, opts = {}) {
       test(`${wizard.title}-E1 — Review Specs navigates to magnetic_tool${smokeE1}`, async ({ page }) => {
         await open(page);
         await runAnalytical(page);
-        const btn = page.locator('button').filter({ hasText: 'Review Specs' }).first();
+        const btn = reviewSpecsBtn(page);
         await expect(btn).toBeVisible();
         await btn.click();
         await page.waitForURL('**/magnetic_tool**', { timeout: 30_000 });
@@ -160,7 +161,7 @@ export function makeBatterySpec(wizard, opts = {}) {
       test(`${wizard.title}-E2 — Design Magnetic navigates to magnetic_tool`, async ({ page }) => {
         await open(page);
         await runAnalytical(page);
-        const btn = page.locator('button').filter({ hasText: 'Design Magnetic' }).first();
+        const btn = designMagneticBtn(page);
         await expect(btn).toBeVisible();
         await btn.click();
         await page.waitForURL('**/magnetic_tool**', { timeout: 30_000 });

@@ -12,6 +12,7 @@
  *   - either Review Specs or Design Magnetic is reachable
  */
 
+import { designMagneticBtn, reviewSpecsBtn } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, isBenign, screenshot, openWizard, runAnalytical, softVisible, softDisabled, softAttr, tryWaitForURL, pause } from './utils.js';
 
@@ -64,8 +65,8 @@ test.describe('Wizards — smoke (enabled)', () => {
       await ss(page, `${label}-analytical`);
 
       // Look for Review Specs or Design Magnetic
-      const reviewBtn = page.locator('button').filter({ hasText: 'Review Specs' }).first();
-      const designBtn = page.locator('button').filter({ hasText: 'Design Magnetic' }).first();
+      const reviewBtn = reviewSpecsBtn(page);
+      const designBtn = designMagneticBtn(page);
 
       const hasReview = await softVisible(reviewBtn, 3000);
       const hasDesign = await softVisible(designBtn, 3000);
@@ -148,9 +149,9 @@ test.describe('Wizards — wizard-specific sanity', () => {
     await runAnalytical(page, 30000);
     await ss(page, 'Flyback-analytical');
     // After analytical, "Review Specs" or "Design Magnetic" should exist
-    const hasReview = await page.locator('button').filter({ hasText: 'Review Specs' }).first()
+    const hasReview = await reviewSpecsBtn(page)
       .waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
-    const hasDesign = await page.locator('button').filter({ hasText: 'Design Magnetic' }).first()
+    const hasDesign = await designMagneticBtn(page)
       .waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
     expect(hasReview || hasDesign).toBe(true);
   });

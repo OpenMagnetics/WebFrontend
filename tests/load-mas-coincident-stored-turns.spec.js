@@ -9,6 +9,7 @@
  * moved onto the first. The file's own copy of DMR51W is refused by MKF, so the library's copy is taken from the
  * notice (as in LOADMAS-COIL-1) for the builder to calculate.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogRecords } from './utils/index.js';
@@ -31,7 +32,7 @@ test('LOADMAS-COIL-7: two stored turns at one position are kept, and the Engine 
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(path);
+  await loadMasFile(page, path);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

@@ -21,6 +21,7 @@
  * The start is the default two-winding PQ 27/15 design, core material 95 (a catalogue ferrite with
  * saturation points at several temperatures).
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
@@ -39,7 +40,7 @@ async function openMaterialEditor(page, testInfo) {
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   let mark = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(file);
+  await loadMasFile(page, file);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
   await waitForIdle(page, { since: mark, quietMs: 3000, timeout: 240000, label: 'the PQ design' });
   mark = await activityMark(page);

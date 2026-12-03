@@ -8,6 +8,7 @@
  * Design: planar_elp38_sections_without_margin.json, unchanged except that its shape family is written in the
  * spelling MAS used before the sweep ('planar e' for 'planarE').
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
@@ -26,7 +27,7 @@ test('LOADMAS-ENUM-1: a planar design with the pre-sweep shape family spelling l
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(legacyPath);
+  await loadMasFile(page, legacyPath);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 90000 }),
     page.waitForEvent('dialog', { timeout: 90000 }),

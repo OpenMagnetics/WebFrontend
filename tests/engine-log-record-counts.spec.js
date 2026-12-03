@@ -13,6 +13,7 @@
  *
  * Fixture: tests/fixtures/drum_dr2p8_a043_rectangular_100khz.json, the user's file unchanged.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogRecords } from './utils/index.js';
@@ -23,7 +24,7 @@ const LOSS_FACTOR = 'Material A043: its loss factor is tabulated from';
 async function loadFixtureIntoBuilder(page) {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+    await loadMasFile(page, FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     await page.evaluate(() => {
         document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore.setCurrentToolSubsection('magneticBuilder');

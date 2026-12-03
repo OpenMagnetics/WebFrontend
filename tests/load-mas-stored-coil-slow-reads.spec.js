@@ -11,6 +11,7 @@
  *
  * Design: pq3540_stacked_1212121_stored_layout.json (LOADMAS-COIL-1's), unchanged.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
@@ -50,7 +51,7 @@ test('LOADMAS-COIL-5: a wind asked for before the stored layout is decided waits
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
 
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

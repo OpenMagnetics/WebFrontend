@@ -19,6 +19,7 @@
  * failure would be logged under the builder's own sources (BUILDER_SOURCES; 'Builder' until 2026-10-28). Since 2026-10-23 (Alf) the chart also says it where it
  * would be drawn, and nowhere else on the page does.
  */
+import { loadMasFile, masFileInput } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogMessages, BUILDER_SOURCES } from './utils/index.js';
@@ -35,9 +36,9 @@ test.describe('Magnetic Builder — a chart-local failure is not a design failur
     test('impedance sweep on a material without complex permeability shows no "Calculation issue" banner', async ({ page }) => {
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').waitFor({ state: 'attached', timeout: 20000 });
+        await masFileInput(page).waitFor({ state: 'attached', timeout: 20000 });
 
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(MAS_FIXTURE);
+        await loadMasFile(page, MAS_FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
 
         await page.evaluate(() => {

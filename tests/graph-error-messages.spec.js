@@ -5,6 +5,7 @@
  * The sweep is made to fail in-page with a known engine-style message, one
  * graph at a time, so each graph's own catch path is what is checked.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogRecords } from './utils/index.js';
@@ -30,7 +31,7 @@ test.describe('Builder graphs report a refused sweep (ABT #1669)', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+        await loadMasFile(page, FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
         await page.evaluate(() => {
             const app = document.querySelector('#app').__vue_app__.config.globalProperties;

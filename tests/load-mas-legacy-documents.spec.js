@@ -6,6 +6,7 @@
  * anywhere in the file refused the load. The loader now migrates each of those on import. Every
  * case here is one of the refusals of that sweep, rebuilt on a fixture.
  */
+import { loadMasFile, storylineOpPointsTab } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -20,7 +21,7 @@ async function load(page, document, name) {
   const alerts = [];
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name,
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(document)),
@@ -337,7 +338,7 @@ test.describe('legacy MAS documents load', () => {
   });
 
   async function openOperatingPointEditor(page) {
-    await page.locator('[data-cy="storyline-Op.Points-button"]').click();
+    await storylineOpPointsTab(page).click();
     const manual = page.locator('[data-cy="OperatingPoint-source-Manual-button"]').filter({ hasText: /manually/i }).first();
     if (await manual.isVisible()) await manual.click();
   }
@@ -508,7 +509,7 @@ test.describe('legacy MAS documents load', () => {
     const alerts = [];
     page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+    await loadMasFile(page, {
       name: 'named_parts_unbuildable_signal.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(mas)),

@@ -4,6 +4,7 @@
  * analyze_results says which of them describe a saturated core, and the Engine log says so for the
  * point (Alf, 2026-10-22: no warning is drawn over the builder's cards).
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -43,7 +44,7 @@ test.describe('Simulation findings per operating point (ABT #1855)', () => {
     const alerts = [];
     page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+    await loadMasFile(page, {
       name: 'one_point_saturates.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mas)),
     });
     await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
@@ -78,7 +79,7 @@ test.describe('Simulation findings per operating point (ABT #1855)', () => {
     page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
     page.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()); });
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+    await loadMasFile(page, {
       name: 'unbalanced_voltage.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mas)),
     });
     await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
@@ -95,7 +96,7 @@ test.describe('Simulation findings per operating point (ABT #1855)', () => {
     // omits operatingPointIndex. It must not be pinned to "Operating point NaN".
     test.setTimeout(300000);
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+    await loadMasFile(page, {
       name: 'design.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture('multicolumn_e42_transformer.json'))),
     });
     await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });

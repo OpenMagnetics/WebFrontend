@@ -8,6 +8,7 @@
  * before calling WASM, restore both after. Original label ("Rectangular") prevents
  * WaveformOutput from re-overwriting dutyCycle.
  */
+import { newMagneticLink, newMagneticToggle, storylineOpPointsTab } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 
 import { softVisible, tryWaitForURL, pause } from './utils/wait.js';
@@ -16,8 +17,8 @@ const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
 async function openFresh(page) {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await pause(page, 800, 'mechanical: settle');
-    await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-    const link = page.locator('[data-cy="Header-new-magnetic-link"]');
+    await newMagneticToggle(page).click();
+    const link = newMagneticLink(page);
     await link.waitFor({ timeout: 10000 });
     await link.click();
     await tryWaitForURL(page, '**/magnetic_tool**', 15000);
@@ -27,7 +28,7 @@ async function openFresh(page) {
 test('duty cycle 94.37% does not round after changing current', async ({ page }) => {
     await openFresh(page);
 
-    const opTab = page.locator('[data-cy="storyline-Op.Points-button"]');
+    const opTab = storylineOpPointsTab(page);
     await opTab.waitFor({ timeout: 10000 });
     await opTab.click();
     await pause(page, 1000, 'mechanical: settle');

@@ -11,6 +11,7 @@
  * The design is the stored forward transformer fixture with its core material replaced, in the
  * test, by the engine's Nanoperm 2000 record; the fixture file is not changed.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogRecords } from './utils/index.js';
@@ -18,7 +19,7 @@ import { BASE_URL, engineLogRecords } from './utils/index.js';
 const FIXTURE = new URL('./fixtures/04_forward_xfmr_e3216_n87.json', import.meta.url).pathname;
 
 async function loadDocument(page, document, name) {
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name,
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(document)),

@@ -16,6 +16,7 @@
  * PDF3 captures a real download when the backend is up.
  */
 
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, screenshot, pause } from './utils.js';
@@ -44,7 +45,7 @@ async function reachPdfButton(page) {
     throw new Error(`MAS fixture missing: ${MAS_FIXTURE}`);
   }
   await goToRoute(page, '/');
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(MAS_FIXTURE);
+  await loadMasFile(page, MAS_FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
   await pause(page, 3500, 'mechanical: settle');
   if (!page.url().includes('magnetic_tool')) {

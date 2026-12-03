@@ -3,6 +3,7 @@
  * its tool menu; on pages without it (the wizards), the footer keeps it. One button at a time
  * (Alf, 2026-11-05: "put the engine log here, below the button for the magnetic adviser").
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 
@@ -16,7 +17,7 @@ test('ENGINE-LOG-PLACEMENT: below Magnetic Adviser in the tool menu, in the foot
   test.setTimeout(180000);
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
 
   // Material-data extrapolation is on by default, so the log is reachable.

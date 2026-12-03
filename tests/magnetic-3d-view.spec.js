@@ -29,6 +29,7 @@
  * No test asserts "a canvas exists" — that proves nothing. They assert on the geometry:
  * bytes out of the engine, and meshes actually added to the three.js scene.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { BASE_URL, pause } from './utils.js';
@@ -409,7 +410,7 @@ test.describe('3D on the web', () => {
         });
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
         await clickIfPresent(page.getByRole('button', { name: /Essential only/i }), 5000);
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(WOUND_FIXTURE);
+        await loadMasFile(page, WOUND_FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 90000 });
         await page.locator('.magnetic-3d-visualizer-container canvas').first().waitFor({ state: 'visible', timeout: 120000 });
 
@@ -463,7 +464,7 @@ test.describe('3D on the web', () => {
         });
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
         await clickIfPresent(page.getByRole('button', { name: /Essential only/i }), 5000);
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(WOUND_FIXTURE);
+        await loadMasFile(page, WOUND_FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 90000 });
         await page.locator('.magnetic-3d-visualizer-container canvas').first().waitFor({ state: 'visible', timeout: 120000 });
 

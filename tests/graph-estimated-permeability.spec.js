@@ -4,6 +4,7 @@
  * says, in the tooltip of a pill under the chart, which material and which measured span the estimate
  * comes from (Alf, 2026-11-05: the sentences are too long to sit around the chart).
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { installActivityProbe, activityMark, waitForIdle } from './utils/activity.js';
@@ -32,7 +33,7 @@ test.describe('Impedance graphs mark estimated complex permeability (ABT #1861)'
       await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
       await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
       const beforeLoad = await activityMark(page);
-      await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+      await loadMasFile(page, FIXTURE);
       await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
       await page.evaluate((graph) => {
         const app = document.querySelector('#app').__vue_app__.config.globalProperties;

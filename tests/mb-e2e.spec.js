@@ -5,6 +5,7 @@
  *   V – Multi-winding (Wire Advise All + Interleaving) for Flyback / Push-Pull
  */
 
+import { nextToolButton } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { isBenign, openWizard, pause } from './utils.js';
 import { ss, FLYBACK_CY, PP_CY, goToBuilderStep, adviseCoreAndWait, adviseWireAndWait, adviseAllWiresAndWait, selectOptions, pickOption, numberInput } from './utils/builder-helpers.js';
@@ -28,7 +29,7 @@ test.describe('MB – Group U – End-to-end complete build', () => {
     await adviseWireAndWait(page, 120000);
     await ss(page, 'U1-after-wire-advise');
 
-    const continueBtn = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]').first();
+    const continueBtn = nextToolButton(page).first();
     await expect(continueBtn).toBeVisible();
     await expect(continueBtn, 'Continue must be enabled once core and wire are advised').toBeEnabled({ timeout: 10000 });
 
@@ -44,7 +45,7 @@ test.describe('MB – Group U – End-to-end complete build', () => {
     await adviseWireAndWait(page, 120000);
     await pause(page, 1000, 'mechanical: settle');
 
-    const continueBtn = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]').first();
+    const continueBtn = nextToolButton(page).first();
     await expect(continueBtn).toBeEnabled({ timeout: 10000 });
     await continueBtn.click();
     await pause(page, 2500, 'mechanical: settle');

@@ -4,6 +4,7 @@
  * Outputs that the current design could not reproduce are dropped; the panel shows the
  * simulation error instead.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
 import { engineLogMessages } from './utils/index.js';
@@ -16,7 +17,7 @@ const outputsCount = (page) => page.evaluate(() =>
 test('COILOUT-1: a failed simulation drops the outputs of the earlier design state', async ({ page }) => {
   test.setTimeout(180000);
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
   await expect.poll(() => outputsCount(page), { message: 'the builder simulates the loaded design', timeout: 90000 }).toBeGreaterThan(0);
 

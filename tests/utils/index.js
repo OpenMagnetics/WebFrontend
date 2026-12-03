@@ -13,6 +13,7 @@ export * from './env.js';
 export * from './console.js';
 export * from './wait.js';
 export * from './locators.js';
+export * from './flowDriver.js';
 export * from './forms.js';
 export * from './nav.js';
 export * from './steps.js';

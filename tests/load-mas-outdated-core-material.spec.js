@@ -6,6 +6,7 @@
  * 10 % (MKF's compare_core_material_volumetric_losses, at points of the library copy's own data;
  * until 2026-10-28 the web compared the whole design's core losses per operating point).
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -18,7 +19,7 @@ async function load(page, document, name) {
   const alerts = [];
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles({
+  await loadMasFile(page, {
     name,
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(document)),

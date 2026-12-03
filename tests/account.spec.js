@@ -6,6 +6,7 @@
  * contract: with no session, the app renders exactly as before (Sign in
  * button present, nothing else moved behind the login wall).
  */
+import { masFileInput } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 
@@ -128,7 +129,7 @@ test.describe('accounts', () => {
         await expect(page.locator('[data-cy="Header-sign-in-button"]')).toBeVisible({ timeout: 15000 });
         await expect(page.locator('[data-cy="Header-account-menu-button"]')).toHaveCount(0);
         // The anonymous feature set is untouched: Load MAS + wizards + tools remain.
-        await expect(page.locator('[data-cy="Header-Load-MAS-file-button"]')).toHaveCount(1);
+        await expect(masFileInput(page)).toHaveCount(1);
     });
 
     test('register flow: email → password → logged-in header menu', async ({ page }) => {

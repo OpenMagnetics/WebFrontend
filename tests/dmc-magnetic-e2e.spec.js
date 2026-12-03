@@ -7,6 +7,7 @@
  * MAS object has a populated core (shape + material) and at least one wire on
  * every winding.
  */
+import { designMagneticBtn } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, isBenign, softVisible, softEnabled, softText, tryWaitForURL, pause, tryWaitForFunction, tryWaitForSelector, clickIfPresent } from './utils.js';
 
@@ -31,7 +32,7 @@ async function openDmcWizard(page) {
 }
 
 async function clickDesignMagnetic(page) {
-  const btn = page.locator('button').filter({ hasText: 'Design Magnetic' }).first();
+  const btn = designMagneticBtn(page);
   await btn.waitFor({ timeout: 10000 });
   await btn.click();
   await tryWaitForURL(page, '**/magnetic_tool**', 90000);

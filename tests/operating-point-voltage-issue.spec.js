@@ -3,15 +3,16 @@
  * voltage in the operating-point editor, in MKF's own words, as soon as it is entered. Before,
  * MKF's refusal went to the console only and the user first met it as a banner in the builder.
  */
+import { newMagneticLink, newMagneticToggle, storylineOpPointsTab } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
 
 test('OP-VOLTAGE-1: an unbalanced voltage is reported next to the voltage, and the report goes when it is balanced again', async ({ page }) => {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-    await page.locator('[data-cy="Header-new-magnetic-link"]').click();
+    await newMagneticToggle(page).click();
+    await newMagneticLink(page).click();
     await page.waitForURL('**/magnetic_tool**');
-    await page.locator('[data-cy="storyline-Op.Points-button"]').click();
+    await storylineOpPointsTab(page).click();
     await page.locator('[data-cy="OperatingPoint-source-Manual-button"]').filter({ hasText: /manually/i }).first().click();
 
     const issue = page.locator('[data-cy$="-voltage-issue"]');

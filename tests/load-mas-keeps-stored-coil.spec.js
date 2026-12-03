@@ -10,6 +10,7 @@
  * their first value as an update, and so do the turns inputs next to it; each of those asked for a
  * wind. A coil that is loaded wound now keeps its layout until something a wind depends on changes.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogMessages } from './utils/index.js';
@@ -46,7 +47,7 @@ test('LOADMAS-COIL-1: a coil loaded wound keeps its stored layout until the coil
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),
@@ -143,7 +144,7 @@ test('LOADMAS-COIL-2: a planar coil loaded wound keeps its wire and its layout u
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(PLANAR_FIXTURE);
+  await loadMasFile(page, PLANAR_FIXTURE);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

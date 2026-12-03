@@ -10,6 +10,7 @@
  * Design: pq3540_stacked_1212121_stored_layout.json (LOADMAS-COIL-1's), unchanged except that its turns, layers and
  * sections descriptions are taken out.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
@@ -36,7 +37,7 @@ test('LOADMAS-COIL-6: a coil loaded without turns is wound by the builder from t
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(path);
+  await loadMasFile(page, path);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

@@ -6,6 +6,7 @@
  *
  * Null values are still taken out (what clean() was for); empty objects and arrays are kept.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 
@@ -32,7 +33,7 @@ test.describe('A core material reaches the engine intact', () => {
 
     test('MATINTACT-2: a mass-loss material with volumetricLosses {} is judged by MKF, not refused for a missing key', async ({ page }) => {
         // Loading a design creates the app's task queue (the store under test).
-        await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+        await loadMasFile(page, FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
         const out = await page.evaluate(async () => {
             const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;

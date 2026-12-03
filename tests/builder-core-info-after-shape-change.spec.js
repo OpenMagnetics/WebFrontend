@@ -11,6 +11,7 @@
  * Now Core Info reads that flag after every handler has run, waits for the completed change, and prices the
  * wound design.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/index.js';
 import { installActivityProbe, activityMark, waitForIdle } from './utils/activity.js';
@@ -29,7 +30,7 @@ test('INFO-2490: after a shape change Core Info prices the new core with the coi
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const loadMark = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
   expect(alerts, 'the load is not refused').toEqual([]);
   await waitForIdle(page, { since: loadMark, quietMs: 4000, timeout: 200000, label: 'the loaded design' });

@@ -10,6 +10,7 @@
  * presence — the input WAS present in the DOM the whole time, so a mere
  * existence check would not have caught this.
  */
+import { masFileInput } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 
@@ -21,7 +22,7 @@ test.describe('Magnetic Builder Graphs panel — DC-bias fields', () => {
     test('graph DC-bias fields render a visible input', async ({ page }) => {
         await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-        const loadMas = page.locator('[data-cy="Header-Load-MAS-file-button"]');
+        const loadMas = masFileInput(page);
         await expect(loadMas).toBeAttached({ timeout: 30000 });
         await loadMas.setInputFiles(MAS_FIXTURE);
         await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });

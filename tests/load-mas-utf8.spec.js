@@ -7,6 +7,7 @@
  *
  * Design: e3216_kool_mu_26.json (GRAPH-POWDER-1's) written with a raw UTF-8 µ instead of the µ escape.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
@@ -21,7 +22,7 @@ test('LOADMAS-UTF8-1: a MAS file with raw UTF-8 names loads with its names intac
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 90000 }),
     page.waitForEvent('dialog', { timeout: 90000 }),

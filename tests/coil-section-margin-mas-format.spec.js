@@ -11,6 +11,7 @@
  * array form. (The array case is not guarded here: a margin edit winds the coil, and the wound
  * sections the engine returns replace the panel's copy, so the lost edit does not show after a wind.)
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogRecords } from './utils/index.js';
 import { installActivityProbe, activityMark, waitForIdle, waitForActionSince } from './utils/activity.js';
@@ -53,7 +54,7 @@ async function loadDesign(page, fixture) {
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(fixture);
+  await loadMasFile(page, fixture);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

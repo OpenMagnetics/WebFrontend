@@ -4,6 +4,7 @@
  * to be a dismissable "Calculation issue" banner). A failure that repeats while still unsolved is
  * one record; after a success of the same action, the next failure is recorded again.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 import { engineLogRecords } from './utils/index.js';
@@ -24,7 +25,7 @@ test('CALCISSUE-1: a calculation failure is an error of its builder part in the 
     test.setTimeout(120000);
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+    await loadMasFile(page, FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     await page.evaluate(() => {
         document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore.setCurrentToolSubsection('magneticBuilder');

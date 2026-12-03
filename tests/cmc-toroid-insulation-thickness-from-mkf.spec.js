@@ -11,6 +11,7 @@
  * The engine calls are stubbed (tests/utils/engineStub.js) until the libMKF that exports them is
  * in; the task queue handles the replies for real. The fixture is not changed.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogRecords, stubEngineCalls, stubbedEngineCalls } from './utils/index.js';
 import { numberInput } from './utils/builder-helpers.js';
@@ -26,7 +27,7 @@ async function loadToroidCmc(page) {
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await Promise.race([
     page.waitForURL('**/magnetic_tool**', { timeout: 120000 }),
     page.waitForEvent('dialog', { timeout: 120000 }),

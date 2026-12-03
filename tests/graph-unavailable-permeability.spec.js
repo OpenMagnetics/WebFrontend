@@ -8,6 +8,7 @@
  * Mirrors MKF's own guard (TestImpedance.cpp, A103 refused above its table at 1e8 Hz, swept 1 MHz to
  * 1 GHz): the core of 04_forward_xfmr_e3216_n87.json in material A103, unchanged otherwise.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
@@ -35,7 +36,7 @@ test('GRAPH-UNAVAILABLE: with extrapolation off, the impedance curve stops past 
   expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$settingsStore
     .magneticBuilderSettings.allowMaterialDataExtrapolation)).toBe(false);
 
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(path);
+  await loadMasFile(page, path);
   await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
   await page.evaluate(() => {
     const app = document.querySelector('#app').__vue_app__.config.globalProperties;

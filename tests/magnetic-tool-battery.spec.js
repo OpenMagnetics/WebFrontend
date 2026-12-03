@@ -23,6 +23,7 @@
  *   J – End-to-end flows (wizard→all-steps, fresh scratch DR→OP→builder)
  */
 
+import { newMagneticLink, newMagneticToggle, nextToolButton, reviewSpecsBtn, storylineDesignReqTab, storylineMagneticBuilderTab, storylineOpPointsTab, storylineSummaryTab } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, isBenign, screenshot, openWizard, runAnalytical, goToMagneticAdviser, softVisible, softDisabled, softText, tryWaitForURL, pause, tryWaitForFunction, softWaitFor } from './utils.js';
@@ -47,8 +48,8 @@ const ss = (page, name) => screenshot(page, 'mt-battery', name);
 async function openFresh(page) {
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await pause(page, 800, 'mechanical: settle');
-  await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-  const link = page.locator('[data-cy="Header-new-magnetic-link"]');
+  await newMagneticToggle(page).click();
+  const link = newMagneticLink(page);
   await softWaitFor(link, { timeout: 10000 });
   await link.click();
   await tryWaitForURL(page, '**/magnetic_tool**', 45000);
@@ -59,7 +60,7 @@ async function openFresh(page) {
 async function openViaWizard(page, wizardCy = BUCK_CY) {
   await openWizard(page, wizardCy);
   await runAnalytical(page);
-  const reviewBtn = page.locator('button').filter({ hasText: 'Review Specs' }).first();
+  const reviewBtn = reviewSpecsBtn(page);
   if (!(await softVisible(reviewBtn))) return false;
   await reviewBtn.click();
   await tryWaitForURL(page, '**/magnetic_tool**', 30000);
@@ -69,7 +70,7 @@ async function openViaWizard(page, wizardCy = BUCK_CY) {
 
 /** Click Continue if enabled. Returns true if clicked. */
 async function clickContinue(page) {
-  const btn = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]');
+  const btn = nextToolButton(page);
   await softWaitFor(btn, { timeout: 5000 });
   if (await softDisabled(btn)) return false;
   await btn.click();
@@ -128,7 +129,7 @@ test.describe('Group A — Layout & Navigation', () => {
     // Control panel is shown except in Advanced core mode; DR step hides it by subsection guard
     // The continue button is always visible as part of the storyline
     await expect(
-      page.locator('[data-cy="magnetic-synthesis-next-tool-button"]')
+      nextToolButton(page)
     ).toBeVisible({ timeout: 10000 });
   });
 
@@ -142,8 +143,8 @@ test.describe('Group A — Layout & Navigation', () => {
 
   test('A6: navigate to magnetic_tool from wizard page via New Magnetic link', async ({ page }) => {
     await openWizard(page, BUCK_CY);
-    await page.locator('[data-cy="Header-new-magnetic-toggle"]').click();
-    const newMagLink = page.locator('[data-cy="Header-new-magnetic-link"]');
+    await newMagneticToggle(page).click();
+    const newMagLink = newMagneticLink(page);
     if (await softVisible(newMagLink, 5000)) {
       await newMagLink.click();
       await tryWaitForURL(page, '**/magnetic_tool**', 15000);
@@ -204,13 +205,13 @@ test.describe('Group B — Design Requirements', () => {
   });
 
   test('B7: Continue button present and reacts to form state', async ({ page }) => {
-    const btn = page.locator('[data-cy="magnetic-synthesis-next-tool-button"]');
+    const btn = nextToolButton(page);
     await expect(btn).toBeVisible({ timeout: 10000 });
     await ss(page, 'B7-continue-btn');
   });
 
   test('B8: DesignReq storyline tab is active at start', async ({ page }) => {
-    const tab = page.locator('[data-cy="storyline-DesignReq.-button"]');
+    const tab = storylineDesignReqTab(page);
     await expect(tab).toBeVisible({ timeout: 10000 });
     await ss(page, 'B8-dr-tab-active');
   });
@@ -292,7 +293,7 @@ test.describe('Group C — Operating Points', () => {
   test('C6: OpPoints storyline tab is active after Continue from DR', async ({ page }) => {
     await openViaWizard(page, BUCK_CY);
     await clickContinue(page);
-    const tab = page.locator('[data-cy="storyline-Op.Points-button"]');
+    const tab = storylineOpPointsTab(page);
     await expect(tab).toBeVisible({ timeout: 10000 });
     await ss(page, 'C6-op-tab-active');
   });
@@ -402,7 +403,7 @@ test.describe('Group G — Magnetic Builder step', () => {
 
   test('G2: MagneticBuilder tab active in storyline', async ({ page }) => {
     await goToBuilder(page);
-    const tab = page.locator('[data-cy="storyline-MagneticBuilder-button"]');
+    const tab = storylineMagneticBuilderTab(page);
     await expect(tab).toBeVisible({ timeout: 10000 });
   });
 
@@ -571,7 +572,7 @@ test.describe('Group H — Magnetic Summary', () => {
     await pause(page, 1000, 'mechanical: settle');
 
     // Try storyline tab if Continue didn't navigate us there
-    const summaryTab = page.locator('[data-cy="storyline-Summary-button"]');
+    const summaryTab = storylineSummaryTab(page);
     if (!(await softVisible(page.locator(`[data-cy="${SUM_PFX}-download-MAS-File-button"]`), 3000))) {
       if (await softVisible(summaryTab) && !(await softDisabled(summaryTab))) {
         await summaryTab.click();
@@ -582,7 +583,7 @@ test.describe('Group H — Magnetic Summary', () => {
 
   test('H1: Summary tab visible in storyline from any step', async ({ page }) => {
     await openViaWizard(page, BUCK_CY);
-    const tab = page.locator('[data-cy="storyline-Summary-button"]');
+    const tab = storylineSummaryTab(page);
     await expect(tab).toBeVisible({ timeout: 10000 });
   });
 
@@ -810,7 +811,7 @@ test.describe('Group J — End-to-end flows', () => {
   test('J3: DAB wizard → Review Specs → 4 tabs all present', async ({ page }) => {
     await openWizard(page, DAB_CY);
     await runAnalytical(page);
-    const reviewBtn = page.locator('button').filter({ hasText: 'Review Specs' }).first();
+    const reviewBtn = reviewSpecsBtn(page);
     await expect(reviewBtn, 'DAB analytical must produce Review Specs button').toBeVisible({ timeout: 15000 });
     await reviewBtn.click();
     await page.waitForURL('**/magnetic_tool**', { timeout: 30000 });
@@ -832,7 +833,7 @@ test.describe('Group J — End-to-end flows', () => {
     expect(page.url()).toContain('magnetic_tool');
     const topologyEl = page.locator(`[data-cy$="-Topology-required-button"], [data-cy$="-Topology-add-remove-button"]`).first();
     await expect(topologyEl).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('[data-cy="magnetic-synthesis-next-tool-button"]')).toBeVisible();
+    await expect(nextToolButton(page)).toBeVisible();
     await ss(page, 'J4-fresh-dr-ready');
   });
 

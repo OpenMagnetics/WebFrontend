@@ -13,6 +13,7 @@
  *   voltage  +24 V for 40 % of the period, -12 V for the rest
  *   => peak-to-peak 1 A, offset 2.5 A, mean |v*i| = 0.4*24*2.5 + 0.6*12*2.5 = 42 W
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, collectConsoleErrors, withPinia } from './utils/index.js';
@@ -37,7 +38,7 @@ function writeExport(path, { separator, periods, pointsPerPeriod }) {
 
 async function openCircuitSimulatorImport(page) {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(INDUCTOR_MAS);
+    await loadMasFile(page, INDUCTOR_MAS);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     await page.getByText('Op. Points', { exact: true }).first().click();
     const upload = page.locator('#OperatingPoint-CircuitSimulator-upload-input');

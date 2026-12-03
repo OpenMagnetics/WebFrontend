@@ -10,6 +10,7 @@
  *  - PINS-2: a pin that lies outside the coil's winding window (drawn on another design or core) is dropped
  *    at the next wind and the Engine log says so.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogMessages } from './utils/index.js';
 import { numberInput } from './utils/builder-helpers.js';
@@ -165,7 +166,7 @@ test('PINS-2: a section rectangle outside the winding window is dropped at the n
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
   const beforeLoad = await activityMark(page);
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+  await loadMasFile(page, FIXTURE);
   await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
   await expect(page.locator('[data-cy$="-NumberTurns-container"]').first()).toBeVisible({ timeout: 60000 });
   await waitForIdle(page, { since: beforeLoad, quietMs: 3000, timeout: 180000, label: 'the loaded design' });

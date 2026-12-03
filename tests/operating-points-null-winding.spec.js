@@ -5,6 +5,7 @@
  * null excitation. Selecting such an operating point kept the selected winding and
  * rendered its null (render crash), and the saved file would not load again.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils.js';
@@ -40,7 +41,7 @@ test.describe('Operating points with a winding the user has not defined (user re
     const dialogs = [];
     page.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(file);
+    await loadMasFile(page, file);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     expect(dialogs).toEqual([]);
     const second = await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
@@ -52,7 +53,7 @@ test.describe('Operating points with a winding the user has not defined (user re
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(String(e)));
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+    await loadMasFile(page, FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     // The state the old Design Requirements code left behind: a second operating point
     // whose newly added winding is null.

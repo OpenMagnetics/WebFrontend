@@ -4,6 +4,7 @@
  * and load the raw document, so the user edited and simulated a design MKF
  * had never validated. Now the load fails and the user is told why.
  */
+import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +17,7 @@ const UNKNOWN_WIRE_MAS = path.join(HERE, 'fixtures', 'forward_xfmr_unknown_wire.
 test('MASLOAD-1: a design MKF cannot complete is refused with the reason', async ({ page }) => {
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
   const dialog = page.waitForEvent('dialog', { timeout: 60000 });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(UNKNOWN_WIRE_MAS);
+  await loadMasFile(page, UNKNOWN_WIRE_MAS);
   const shown = await dialog;
   const message = shown.message();
   await shown.dismiss();
@@ -40,7 +41,7 @@ test('MASLOAD-3: a design saved with the pre-2026-09-17 spacer format loads (use
   const dialogs = [];
   page.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(file);
+  await loadMasFile(page, file);
   await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
   expect(dialogs).toEqual([]);
   const legacy = await page.evaluate(() => {

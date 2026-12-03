@@ -5,6 +5,7 @@
  * Outdated with no Resimulate button and the switch said "on". Both now read
  * the store the builder honours.
  */
+import { loadMasFile, masFileInput } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { BASE_URL } from './utils/env.js';
 
@@ -14,7 +15,7 @@ test('AUTOSIM-1: with the builder not auto-simulating, Resimulate is offered and
     test.setTimeout(180000);
     await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForFunction(() => !window.location.pathname.includes('engine_loader'), null, { timeout: 60000 });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').waitFor({ state: 'attached', timeout: 20000 });
+    await masFileInput(page).waitFor({ state: 'attached', timeout: 20000 });
     // The diverged state: the builder's copy off, the global copy still on.
     await page.evaluate(() => {
         const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
@@ -23,7 +24,7 @@ test('AUTOSIM-1: with the builder not auto-simulating, Resimulate is offered and
         if (!mbs) throw new Error('magneticBuilderSettings store is not mounted');
         mbs.enableAutoSimulation = false;
     });
-    await page.locator('[data-cy="Header-Load-MAS-file-button"]').setInputFiles(FIXTURE);
+    await loadMasFile(page, FIXTURE);
     await page.waitForURL('**/magnetic_tool**', { timeout: 60000 });
     await page.evaluate(() => {
         document.querySelector('#app').__vue_app__.config.globalProperties.$stateStore.setCurrentToolSubsection('magneticBuilder');

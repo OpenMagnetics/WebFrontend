@@ -9,6 +9,7 @@
  * (and a console.error), rather than silently rendering zeros/blanks or
  * crashing.
  */
+import { storylineSteps } from './utils/flowDriver.js';
 import { test, expect } from './_coverage.js';
 import { isBenign, pause } from './utils.js';
 
@@ -36,7 +37,7 @@ test.describe('MagneticSummary incomplete-design guard (ABT #162)', () => {
     await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => { try { localStorage.removeItem('state'); } catch {} });
     await page.goto(`${BASE}/magnetic_tool`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.storyline-step').first(), 'magnetic tool must mount').toBeVisible({ timeout: 20000 });
+    await expect(storylineSteps(page).first(), 'magnetic tool must mount').toBeVisible({ timeout: 20000 });
     await pause(page, 500, 'settle after mount');
 
     // Drive the summary subsection with a deliberately incomplete MAS.
