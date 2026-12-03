@@ -11,8 +11,18 @@
 // ============================================================================
 // Format: 'YYYY-MM-DD'
 // When you make breaking changes to store fields, update this date to today's date.
-// All stores saved before this date will be automatically cleared.
+// All stores saved before this date will be automatically cleared: every user loses the design and wizard
+// inputs they had. Do NOT bump it for an engine deploy; that is ENGINE_CACHE_VERSION below.
 export const STORE_VERSION_DATE = '2026-12-03-mkf-3e92addb-wlm-7e51594-mas-1a44c29-mvbpp-9f21465-kh-8eb4f22';
+
+// ============================================================================
+// ENGINE CACHE VERSION: bump this (not STORE_VERSION_DATE) on every deploy that ships new engines
+// ============================================================================
+// The browser caches the WASM engines; this token, appended to their URLs, makes it fetch the new ones.
+// It used to be STORE_VERSION_DATE itself, so every engine deploy also wiped every user's saved design and
+// wizard inputs on their next reload (three deploys on 2026-12-01..03 did that). STORE_VERSION_DATE now changes
+// only when a persisted store's shape changes.
+export const ENGINE_CACHE_VERSION = '2026-12-03-mkf-3e92addb-wlm-7e51594-mas-1a44c29-mvbpp-9f21465-kh-8eb4f22';
 
 // Key used in localStorage to track when stores were last saved
 const STORE_VERSION_KEY = 'openMagnetics_storeVersionDate';
@@ -115,7 +125,7 @@ export function getStoredVersionDate() {
  * @returns {string} The query parameter string (e.g., "?v=2026-01-28")
  */
 export function getWasmCacheBuster() {
-    return `?v=${STORE_VERSION_DATE}`;
+    return `?v=${ENGINE_CACHE_VERSION}`;
 }
 
 /**
