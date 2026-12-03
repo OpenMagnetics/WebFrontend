@@ -213,6 +213,26 @@ export const useStateStore = defineStore("state", () => {
         masStore.mas.inputs.operatingPoints.push(newOperatingPoint);
     }
 
+    // Duplicate a point exactly, harmonics, mode and imported-file columns included, and place
+    // the copy right after it, so a generated or typed-in point can be edited on a copy
+    // (Marina, 2026-12-01). addNewOperatingPoint is not that: in harmonics-list mode it starts
+    // the new point from the default harmonics.
+    function duplicateOperatingPoint(index) {
+        const masStore = useMasStore();
+        const operatingPoints = masStore.mas.inputs.operatingPoints;
+        if (index < 0 || index >= operatingPoints.length) {
+            throw new Error("There is no operating point " + (index + 1) + " to duplicate; the design has " + operatingPoints.length + ".");
+        }
+        const copy = deepCopy(operatingPoints[index]);
+        copy.name = (operatingPoints[index].name ?? ('Op. Point No. ' + (index + 1))) + ' (copy)';
+        operatingPoints.splice(index + 1, 0, copy);
+        this.operatingPoints.modePerPoint.splice(index + 1, 0, this.operatingPoints.modePerPoint[index]);
+        for (const perPoint of [this.operatingPointsCircuitSimulator.confirmedColumns, this.operatingPointsCircuitSimulator.columnNames]) {
+            if (perPoint.length > index) perPoint.splice(index + 1, 0, deepCopy(perPoint[index]));
+        }
+        return index + 1;
+    }
+
     function removeOperatingPoint(index) {
         const masStore = useMasStore();
         this.operatingPointsCircuitSimulator.confirmedColumns.splice(index, 1);
@@ -518,6 +538,7 @@ export const useStateStore = defineStore("state", () => {
         operatingPoints,
         initializeOperatingPoints,
         addNewOperatingPoint,
+        duplicateOperatingPoint,
         removeOperatingPoint,
 
         graphParameters,

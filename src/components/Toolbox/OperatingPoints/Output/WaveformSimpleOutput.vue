@@ -68,8 +68,9 @@ export default {
         },
     },
     mounted () {
-        this.process("current");
-        this.process("voltage");
+        // Opening a point shows it as stored (Alf, 2026-12-02): only the values it lacks are filled.
+        this.process("current", { onOpen: true });
+        this.process("voltage", { onOpen: true });
     },
     methods: {
         scheduleProcess(signalDescriptor) {
@@ -87,7 +88,7 @@ export default {
             }
             this.process(signalDescriptor);
         },
-        async process(signalDescriptor) {
+        async process(signalDescriptor, { onOpen = false } = {}) {
             if (signalDescriptor === "current") {
                 this.processingCurrent = true;
             } else {
@@ -107,7 +108,9 @@ export default {
                     this.modelValue[signalDescriptor].harmonics = await this.taskQueueStore.calculateHarmonics(waveform, frequency);
                 }
                 
-                const harmonics = deepCopy(this.modelValue[signalDescriptor].harmonics);
+                // The summary comes from the waveform's full harmonic set; the stored harmonics may be
+                // pruned to the main ones for the loss calculation (Alf, 2026-12-02).
+                const harmonics = await this.taskQueueStore.calculateHarmonics(waveform, frequency);
                 // Filter out null values from harmonics arrays
                 if (harmonics.amplitudes) {
                     harmonics.amplitudes = harmonics.amplitudes.filter(v => v !== null);
@@ -125,17 +128,12 @@ export default {
                     if (!this.modelValue[signalDescriptor].processed) {
                         this.modelValue[signalDescriptor].processed = {};
                     }
-                    this.modelValue[signalDescriptor].processed.acEffectiveFrequency = result.acEffectiveFrequency;
-                    this.modelValue[signalDescriptor].processed.effectiveFrequency = result.effectiveFrequency;
-                    this.modelValue[signalDescriptor].processed.peak = result.peak;
-                    this.modelValue[signalDescriptor].processed.rms = result.rms;
-                    this.modelValue[signalDescriptor].processed.thd = result.thd;
-                    const label = this.modelValue[signalDescriptor].processed.label;
-                    if (!label || label == 'custom') {
-                        this.modelValue[signalDescriptor].processed.dutyCycle = result.dutyCycle;
-                        this.modelValue[signalDescriptor].processed.peakToPeak = result.peakToPeak;
-                        this.modelValue[signalDescriptor].processed.offset = result.offset;
-                        this.modelValue[signalDescriptor].processed.label = 'custom';
+                    const stored = this.modelValue[signalDescriptor].processed;
+                    const set = (key, value) => { if (!onOpen || stored[key] == null) stored[key] = value; };
+                    for (const key of ['acEffectiveFrequency', 'effectiveFrequency', 'peak', 'rms', 'thd']) set(key, result[key]);
+                    if (!stored.label || stored.label == 'custom') {
+                        for (const key of ['dutyCycle', 'peakToPeak', 'offset']) set(key, result[key]);
+                        stored.label = 'custom';
                     }
                     // Create a clean plain object copy for power calculation
                     const excitationCopy = JSON.parse(JSON.stringify(this.modelValue));

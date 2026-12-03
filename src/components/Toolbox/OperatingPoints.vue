@@ -406,6 +406,13 @@ export default {
             this.$stateStore.operatingPoints.modePerPoint[this.currentOperatingPointIndex] = this.defaultMode;
             this.emitCanContinue();
         },
+        // The copy lands right after its point, with the same cooling choices, and opens for editing.
+        duplicatePoint(index) {
+            const copyIndex = this.$stateStore.duplicateOperatingPoint(index);
+            if (this.coolingUi[index] != null) this.coolingUi.splice(copyIndex, 0, deepCopy(this.coolingUi[index]));
+            this.selectOperatingPoint(copyIndex);
+            this.emitCanContinue();
+        },
         // Web bug reports #189/#190: any point can be removed, whatever its mode, as long as
         // one is left. The store drops the point's mode with it; the cooling view model is
         // dropped here, so every later card keeps its own.
@@ -728,6 +735,15 @@ export default {
                             >
                                 <i class="pi pi-trash"></i>
                                 <span>Remove</span>
+                            </button>
+                            <button
+                                :data-cy="dataTestLabel + '-duplicate-operating-point-' + operatingPointIndex + '-button'"
+                                class="op-btn op-btn-quiet"
+                                v-tooltip="'Copy this operating point, harmonics included, and edit the copy'"
+                                @click="duplicatePoint(operatingPointIndex)"
+                            >
+                                <i class="pi pi-copy"></i>
+                                <span>Duplicate</span>
                             </button>
                             <button
                                 v-if="masStore.hasMirroredWindings || currentOperatingPointIndex != operatingPointIndex"

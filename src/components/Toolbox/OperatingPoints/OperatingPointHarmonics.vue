@@ -100,20 +100,27 @@ export default {
         // so switching windings later still finds populated waveform/processed data.
         const op = this.masStore.mas.inputs.operatingPoints[this.currentOperatingPointIndex];
         const windingCount = op?.excitationsPerWinding?.length || 0;
+        let currentRebuilt = false;
         for (let w = 0; w < windingCount; w++) {
             const exc = op.excitationsPerWinding[w];
             if (exc == null) continue;
             const needsCurrent = exc.current?.waveform == null && exc.current?.harmonics?.frequencies?.length >= 2;
             const needsVoltage = exc.voltage?.waveform == null && exc.voltage?.harmonics?.frequencies?.length >= 2;
-            if (needsCurrent) await this.processHarmonicsSequentially("current", w);
+            if (needsCurrent) {
+                await this.processHarmonicsSequentially("current", w);
+                if (w == this.currentWindingIndex) currentRebuilt = true;
+            }
             // Inductor mode: voltage harmonics inputs are disabled and the
             // voltage is derived from the current via the magnetizing
             // inductance — standardizing it from its default harmonics
             // would produce a wrong waveform.
             if (needsVoltage && !this.isInductor) await this.processHarmonicsSequentially("voltage", w);
         }
-        if (this.isInductor && this.hasInductance) {
-            // Induce the voltage from the reconstructed current waveform.
+        // Opening a point shows it as stored (Alf, 2026-12-02): the voltage is derived from the
+        // current here only when the current was just rebuilt from its harmonics or the voltage
+        // has no waveform yet. Edits derive it again as before.
+        const voltage = op?.excitationsPerWinding?.[this.currentWindingIndex]?.voltage;
+        if (this.isInductor && this.hasInductance && (currentRebuilt || voltage?.waveform == null)) {
             this.induceVoltageFromCurrent();
         }
     },

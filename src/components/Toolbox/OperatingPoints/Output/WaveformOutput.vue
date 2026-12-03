@@ -69,10 +69,11 @@ export default {
         },
     },
     mounted () {
-        this.process();
+        // Opening a point shows it as stored (Alf, 2026-12-02): only the values it lacks are filled.
+        this.process({ onOpen: true });
     },
     methods: {
-        async process() {
+        async process({ onOpen = false } = {}) {
             try {
                 // Guard against missing data structure
                 if (!this.modelValue?.[this.signalDescriptor]) {
@@ -87,22 +88,20 @@ export default {
                     console.warn(`[WaveformOutput] Cannot calculate processed: missing harmonics or waveform for ${this.signalDescriptor}`);
                     return;
                 }
-                var processed = await this.taskQueueStore.calculateProcessed(this.modelValue[this.signalDescriptor].harmonics, this.modelValue[this.signalDescriptor].waveform);
+                // The summary comes from the waveform's full harmonic set; the stored harmonics may be
+                // pruned to the main ones for the loss calculation (Alf, 2026-12-02).
+                const fullHarmonics = await this.taskQueueStore.calculateHarmonics(this.modelValue[this.signalDescriptor].waveform, this.modelValue.frequency);
+                var processed = await this.taskQueueStore.calculateProcessed(fullHarmonics, this.modelValue[this.signalDescriptor].waveform);
                 // Ensure processed object exists
                 if (!this.modelValue[this.signalDescriptor].processed) {
                     this.modelValue[this.signalDescriptor].processed = {};
                 }
-                this.modelValue[this.signalDescriptor].processed.acEffectiveFrequency = processed.acEffectiveFrequency;
-                this.modelValue[this.signalDescriptor].processed.effectiveFrequency = processed.effectiveFrequency;
-                this.modelValue[this.signalDescriptor].processed.peak = processed.peak;
-                this.modelValue[this.signalDescriptor].processed.rms = processed.rms;
-                this.modelValue[this.signalDescriptor].processed.thd = processed.thd;
-                const label = this.modelValue[this.signalDescriptor].processed.label;
-                if (!label || label == 'custom') {
-                    this.modelValue[this.signalDescriptor].processed.dutyCycle = processed.dutyCycle;
-                    this.modelValue[this.signalDescriptor].processed.peakToPeak = processed.peakToPeak;
-                    this.modelValue[this.signalDescriptor].processed.offset = processed.offset;
-                    this.modelValue[this.signalDescriptor].processed.label = 'custom';
+                const stored = this.modelValue[this.signalDescriptor].processed;
+                const set = (key, value) => { if (!onOpen || stored[key] == null) stored[key] = value; };
+                for (const key of ['acEffectiveFrequency', 'effectiveFrequency', 'peak', 'rms', 'thd']) set(key, processed[key]);
+                if (!stored.label || stored.label == 'custom') {
+                    for (const key of ['dutyCycle', 'peakToPeak', 'offset']) set(key, processed[key]);
+                    stored.label = 'custom';
                 }
             } catch (error) {
                 console.error('Error in process:', error);

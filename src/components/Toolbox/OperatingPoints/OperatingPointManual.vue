@@ -116,18 +116,10 @@ export default {
             }
         })
         this.checkVoltageSoon();
-        // For inductors, ensure voltage is consistent with current on mount.
-        // Use a longer delay on mount to let WASM initialize and process existing data.
-        if (this.isInductor && this.hasInductance) {
-            this._autoInduceTimer = setTimeout(async () => {
-                this._autoInduceTimer = null;
-                try {
-                    await this.induce('current');
-                } catch (e) {
-                    console.warn('Auto-induce voltage on mount failed:', e.message);
-                }
-            }, 1000);
-        }
+        // Opening a point shows it as stored: its voltage is not derived again here (Alf,
+        // 2026-12-02). Deriving it on every mount replaced a wizard's or an imported voltage with
+        // L di/dt and gave a different voltage on each opening; the voltage follows the current
+        // only when the user edits the current.
     },
     beforeUnmount() {
         if (this._autoInduceTimer) clearTimeout(this._autoInduceTimer);

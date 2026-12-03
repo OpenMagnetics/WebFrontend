@@ -808,15 +808,20 @@ export default {
           for (const [sig, th] of [['current', 0.1], ['voltage', 0.3]]) {
             if (exc[sig]?.waveform) {
               try {
-                if (!exc[sig].harmonics?.amplitudes?.length) {
-                  exc[sig].harmonics = await tqs.calculateHarmonics(exc[sig].waveform, freq);
-                  const mi = await tqs.getMainHarmonicIndexes(exc[sig].harmonics, th, 1);
-                  const ph = { amplitudes: [exc[sig].harmonics.amplitudes[0]], frequencies: [exc[sig].harmonics.frequencies[0]] };
-                  for (const i of mi) { ph.amplitudes.push(exc[sig].harmonics.amplitudes[i]); ph.frequencies.push(exc[sig].harmonics.frequencies[i]); }
+                // The summary (effective frequencies, THD) is computed from the waveform's full
+                // harmonic set (Alf, 2026-12-02): computed from the pruned set it understated a
+                // rectangular voltage by half (Buck: 225 kHz against 465 kHz). Only the stored
+                // harmonics are pruned, with MKF's main-harmonic selection, for the loss calculation.
+                const harmonicsGiven = exc[sig].harmonics?.amplitudes?.length > 0;
+                const fullHarmonics = harmonicsGiven ? exc[sig].harmonics : await tqs.calculateHarmonics(exc[sig].waveform, freq);
+                if (!harmonicsGiven) {
+                  const mi = await tqs.getMainHarmonicIndexes(fullHarmonics, th, 1);
+                  const ph = { amplitudes: [fullHarmonics.amplitudes[0]], frequencies: [fullHarmonics.frequencies[0]] };
+                  for (const i of mi) { ph.amplitudes.push(fullHarmonics.amplitudes[i]); ph.frequencies.push(fullHarmonics.frequencies[i]); }
                   exc[sig].harmonics = ph;
                 }
                 if (!exc[sig].processed?.rms) {
-                  const pr = await tqs.calculateProcessed(exc[sig].harmonics, exc[sig].waveform);
+                  const pr = await tqs.calculateProcessed(fullHarmonics, exc[sig].waveform);
                   exc[sig].processed = { ...pr, label: "custom" };
                 }
                 else if (exc[sig].processed.effectiveFrequency == null) {
@@ -826,7 +831,7 @@ export default {
                   // straight to the builder, which then refused every AC figure of the wire
                   // (Wire Info's Jeff read as negative micro-amperes, ABT #2277). The engine's
                   // own fields are kept; only the ones it leaves out are completed.
-                  const pr = await tqs.calculateProcessed(exc[sig].harmonics, exc[sig].waveform);
+                  const pr = await tqs.calculateProcessed(fullHarmonics, exc[sig].waveform);
                   for (const key of ['effectiveFrequency', 'acEffectiveFrequency', 'thd']) {
                     if (exc[sig].processed[key] == null) {
                       if (pr[key] == null) {
