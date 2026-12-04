@@ -203,16 +203,11 @@ export const useStateStore = defineStore("state", () => {
         var newOperatingPoint = deepCopy(masStore.mas.inputs.operatingPoints[currentOperatingPointIndex]);
         newOperatingPoint.name = 'Op. Point No. ' + (masStore.mas.inputs.operatingPoints.length + 1);
 
-        if (mode == this.OperatingPointsMode.HarmonicsList) {
-            newOperatingPoint.excitationsPerWinding = [];
-            for (var windingIndex = 0; windingIndex < masStore.mas.inputs.designRequirements.turnsRatios.length + 1; windingIndex++) {
-                newOperatingPoint.excitationsPerWinding.push(deepCopy(Defaults.defaultOperatingPointExcitationWithHarmonics));
-            }
-        }
-        else {
-            // newOperatingPoint.excitationsPerWinding = [newOperatingPoint.excitationsPerWinding[0]];
-        }
-
+        // The new point is a full copy of the current one (harmonics, waveform and processed data), whatever
+        // the current point's mode: the new point chooses its own mode next, and each view fills in what it
+        // lacks (the Harmonics view seeds missing harmonics). Seeding it from the CURRENT point's mode gave a
+        // point added after a Harmonics-view point no waveform, so Define manually could not show or edit its
+        // amplitudes (user report 2026-12-04).
         this.operatingPointsCircuitSimulator.confirmedColumns.push([]);
         this.operatingPointsCircuitSimulator.columnNames.push([]);
         masStore.mas.inputs.operatingPoints.push(newOperatingPoint);
