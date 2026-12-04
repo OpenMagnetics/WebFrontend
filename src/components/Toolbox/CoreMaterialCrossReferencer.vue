@@ -4,6 +4,7 @@ import { defaultCore, defaultInputs, coreMaterialCrossReferencerPossibleLabels }
 import { deepCopy,  formatUnit, removeTrailingZeroes } from 'WebSharedComponents/assets/js/utils.js'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
 import Module from '../../assets/js/libCrossReferencers.wasm.js'
+import { getVersionedWasmUrl } from '/src/stores/storeVersioning'
 import CoreMaterialCrossReferencerInputs from './CoreMaterialCrossReferencer/CoreMaterialCrossReferencerInputs.vue'
 import CoreMaterialCrossReferencerTable from './CoreMaterialCrossReferencer/CoreMaterialCrossReferencerTable.vue'
 import ScatterChartComparator from 'WebSharedComponents/Common/ScatterChartComparator.vue'
@@ -15,6 +16,8 @@ import CoreMaterialCrossReferencerOutput from './CoreMaterialCrossReferencer/Cor
 var crossReferencers = {
     ready: new Promise(resolve => {
         Module({
+            // Same place Emscripten would look (next to the script), with the engine cache token.
+            locateFile: (filename, prefix) => getVersionedWasmUrl(prefix + filename),
             onRuntimeInitialized () {
                 crossReferencers = Object.assign(this, {
                     ready: Promise.resolve()

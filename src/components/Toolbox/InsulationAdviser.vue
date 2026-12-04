@@ -7,6 +7,7 @@ import InsulationSimple from './InsulationAdviser/InsulationSimple.vue'
 import DimensionReadOnly from 'WebSharedComponents/DataInput/DimensionReadOnly.vue'
 import InsulationExtraInputs from './InsulationAdviser/InsulationExtraInputs.vue'
 import Module from '../../assets/js/libInsulationCoordinator.wasm.js'
+import { getVersionedWasmUrl } from '/src/stores/storeVersioning'
 </script>
 
 <script>
@@ -30,7 +31,7 @@ function isInsulationValue(value) {
 var insulationCoordinator = {
     ready: new Promise(resolve => {
         Module({
-            locateFile: (filename) => `${import.meta.env.BASE_URL}wasm/${filename}`,
+            locateFile: (filename) => getVersionedWasmUrl(`${import.meta.env.BASE_URL}wasm/${filename}`),
             onRuntimeInitialized () {
                 insulationCoordinator = Object.assign(this, {
                     ready: Promise.resolve()

@@ -1,5 +1,6 @@
 <script setup>
 import Module from '../../../assets/js/libCrossReferencers.wasm.js'
+import { getVersionedWasmUrl } from '/src/stores/storeVersioning'
 import { toTitleCase, removeTrailingZeroes, processCoreMaterialTexts, deepCopy, downloadBase64asPDF, clean } from 'WebSharedComponents/assets/js/utils.js'
 
 </script>
@@ -8,6 +9,8 @@ import { toTitleCase, removeTrailingZeroes, processCoreMaterialTexts, deepCopy, 
 var crossReferencers = {
     ready: new Promise(resolve => {
         Module({
+            // Same place Emscripten would look (next to the script), with the engine cache token.
+            locateFile: (filename, prefix) => getVersionedWasmUrl(prefix + filename),
             onRuntimeInitialized () {
                 crossReferencers = Object.assign(this, {
                     ready: Promise.resolve()

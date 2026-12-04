@@ -6,6 +6,7 @@ import Dimension from 'WebSharedComponents/DataInput/Dimension.vue'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
 import SeveralElementsFromList from 'WebSharedComponents/DataInput/SeveralElementsFromList.vue'
 import Module from '../../../assets/js/libCrossReferencers.wasm.js'
+import { getVersionedWasmUrl } from '/src/stores/storeVersioning'
 
 </script>
 
@@ -14,6 +15,8 @@ import Module from '../../../assets/js/libCrossReferencers.wasm.js'
 var crossReferencers = {
     ready: new Promise(resolve => {
         Module({
+            // Same place Emscripten would look (next to the script), with the engine cache token.
+            locateFile: (filename, prefix) => getVersionedWasmUrl(prefix + filename),
             onRuntimeInitialized () {
                 crossReferencers = Object.assign(this, {
                     ready: Promise.resolve()

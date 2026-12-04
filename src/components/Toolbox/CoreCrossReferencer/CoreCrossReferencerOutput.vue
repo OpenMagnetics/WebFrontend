@@ -1,5 +1,6 @@
 <script setup>
 import Module from '../../../assets/js/libCrossReferencers.wasm.js'
+import { getVersionedWasmUrl } from '/src/stores/storeVersioning'
 import { toTitleCase, removeTrailingZeroes, processCoreTexts, coreTextsToLatex, deepCopy, downloadBase64asPDF, cleanKeepingCoreMaterials, download } from 'WebSharedComponents/assets/js/utils.js'
 import Core3DVisualizer from 'WebSharedComponents/Common/Core3DVisualizer.vue'
 import CoreSTPExporter from '../../Exporters/CoreSTPExporter.vue'
@@ -12,6 +13,8 @@ import CoreTechnicalDrawingExporter from '../../Exporters/CoreTechnicalDrawingEx
 var crossReferencers = {
     ready: new Promise(resolve => {
         Module({
+            // Same place Emscripten would look (next to the script), with the engine cache token.
+            locateFile: (filename, prefix) => getVersionedWasmUrl(prefix + filename),
             onRuntimeInitialized () {
                 crossReferencers = Object.assign(this, {
                     ready: Promise.resolve()
