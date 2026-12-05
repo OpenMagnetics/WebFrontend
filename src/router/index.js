@@ -49,6 +49,13 @@ const routes = [
         beforeEnter: () => (isBench() ? true : { path: '/wizards_landing' }),
     },
     {
+        // The Verify stage of the design-flow redesign (P13): the design checked whole.
+        path: '/verify',
+        name: 'VerifyStage',
+        component: () => import('../views/VerifyStage.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
+    },
+    {
         // The Explore stage of the design-flow redesign (P12): candidates, compare, cores like the design's.
         path: '/explore',
         name: 'ExploreStage',

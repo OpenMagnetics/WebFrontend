@@ -13,7 +13,7 @@ import { DEFAULT_MAGNETIC_REFERENCE } from '/MagneticBuilder/src/components/Magn
 const SAVE_AFTER_MS = 2000;
 
 // The stage a design was last worked on, by the flow's pages; the classic tool's steps by what they do.
-const STAGE_OF_ROUTE = Object.freeze({ SpecifyStage: 'Specify', ExploreStage: 'Explore', BuildBench: 'Build' });
+const STAGE_OF_ROUTE = Object.freeze({ SpecifyStage: 'Specify', ExploreStage: 'Explore', BuildBench: 'Build', VerifyStage: 'Verify' });
 const STAGE_OF_SUBSECTION = Object.freeze({
     designRequirements: 'Specify', operatingPoints: 'Specify', magneticAdviser: 'Explore', magneticCoreAdviser: 'Explore',
     magneticBuilder: 'Build', magneticSummary: 'Verify',

@@ -1,0 +1,127 @@
+<script setup>
+import Header from '../components/Header.vue'
+import Footer from '../components/Footer.vue'
+import DesignFlowStages from '../components/DesignFlowStages.vue'
+import ResultsStrip from '/MagneticBuilder/src/components/MagneticBuilder/layouts/ResultsStrip.vue'
+import SpecSheet from '/MagneticBuilder/src/components/MagneticBuilder/layouts/SpecSheet.vue'
+import CoilInfo from '/MagneticBuilder/src/components/MagneticBuilder/Coil/CoilInfo.vue'
+</script>
+
+<script>
+import { useMasStore } from '/MagneticBuilder/src/stores/mas'
+import { useTaskQueueStore } from '/MagneticBuilder/src/stores/taskQueue'
+
+/**
+ * The Verify stage of the design flow (design-flow plan 1, P13): the design checked whole. The results strip on top,
+ * then the spec sheet open in full: every requirement judged by MKF's check_requirement and every finding of MKF's
+ * analyze_results with its message, each with a "Go to" that opens its part on the bench. The simulation is the
+ * builder's own (Coil Info, kept out of sight here as on the bench), so Verify shows the design as it is now.
+ */
+export default {
+    data() {
+        return {
+            masStore: useMasStore(),
+            taskQueueStore: useTaskQueueStore(),
+            // Verify shows the whole sheet; it folds like the bench's when asked.
+            sheetFolded: false,
+        };
+    },
+    computed: {
+        designOpen() {
+            return this.$stateStore.isAnyDesignLoaded() && this.masStore.mas?.magnetic != null;
+        },
+        wound() {
+            return this.masStore.mas?.magnetic?.coil?.turnsDescription != null;
+        },
+        designName() {
+            return this.designOpen ? (this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser') : '';
+        },
+        operatingPointIndex() {
+            return this.$stateStore.currentOperatingPoint ?? 0;
+        },
+    },
+    methods: {
+        async goTo(part) {
+            this.taskQueueStore.benchPartRequested(part);
+            await this.$router.push({ name: 'BuildBench' });
+        },
+    },
+}
+</script>
+
+<template>
+    <div class="flow-page">
+        <Header />
+        <DesignFlowStages current="verify" :designName="designName" />
+        <main class="verify" data-cy="Verify">
+            <div v-if="!designOpen || !wound" class="verify-empty" data-cy="Verify-not-ready">
+                <p>{{ designOpen ? 'The design is not wound yet: finish its core, windings and arrangement on the bench, then verify it.' : 'No design is open: start one in Specify.' }}</p>
+                <button v-if="designOpen" type="button" class="verify-btn verify-btn-main" @click="$router.push({ name: 'BuildBench' })">Open the bench</button>
+            </div>
+            <template v-else>
+                <ResultsStrip :masStore="masStore" :operatingPointIndex="operatingPointIndex" dataTestLabel="Verify" />
+                <SpecSheet
+                    class="verify-sheet"
+                    v-model:folded="sheetFolded"
+                    :masStore="masStore"
+                    :operatingPointIndex="operatingPointIndex"
+                    dataTestLabel="Verify"
+                    @goTo="goTo"
+                />
+                <!-- The builder's simulation of this design, as on the bench; its panel is not shown here. -->
+                <div v-show="false">
+                    <CoilInfo
+                        dataTestLabel="Verify-CoilInfo"
+                        :advancedMode="false"
+                        :masStore="masStore"
+                        :operatingPointIndex="operatingPointIndex"
+                        :enableAutoSimulation="true"
+                        :fillingFactors="null"
+                    />
+                </div>
+            </template>
+        </main>
+        <Footer />
+    </div>
+</template>
+
+<style scoped>
+.flow-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding-top: var(--om-header-height, 60px);
+    background: var(--p-dark);
+    color: var(--p-white);
+}
+.verify {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 70rem;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0.75rem 1rem 1.5rem;
+    gap: 0.75rem;
+}
+.verify-sheet {
+    border: 1px solid var(--p-gray-800);
+}
+.verify-empty {
+    padding: 1.5rem 0;
+    color: var(--p-gray-500);
+}
+.verify-btn {
+    font: inherit;
+    font-size: 0.85rem;
+    border-radius: 5px;
+    padding: 0.25rem 0.75rem;
+    cursor: pointer;
+}
+.verify-btn-main {
+    background: var(--p-primary);
+    border: 1px solid var(--p-primary);
+    color: var(--p-dark);
+    font-weight: 650;
+}
+</style>
