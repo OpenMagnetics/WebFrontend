@@ -205,7 +205,8 @@ const router = createRouter({
 // the classic app. In the flow, "Design Magnetic" (the tool opens on the builder) goes to the bench, and "Review
 // Specs" (the tool opens on the requirements) comes back to Specify's requirements.
 router.beforeEach((to, from) => {
-    if (!isBench() || to.name !== 'MagneticTool' || from.name !== 'SpecifyStage') return true;
+    // A design loaded from a file or a kept design comes through the engine loader to the tool's builder step.
+    if (!isBench() || to.name !== 'MagneticTool' || !['SpecifyStage', 'EngineLoader'].includes(from.name)) return true;
     const subsection = useStateStore().getCurrentToolState()?.subsection;
     if (subsection === 'magneticBuilder') return { name: 'BuildBench' };
     if (subsection === 'designRequirements' || subsection === 'operatingPoints') return { name: 'SpecifyStage', query: { view: 'requirements' } };

@@ -13,6 +13,7 @@ import { useTaskQueueStore } from '../stores/taskQueue'
 import { useCloudDesignStore } from '../stores/cloudDesign'
 import { WIZARD_GROUPS } from '../components/Wizards/wizardCatalog'
 import { loadMasFile } from '../services/loadMasFile'
+import { useLocalDesignsStore } from '../stores/localDesigns'
 
 /**
  * The Specify stage of the design flow (design-flow plan 1, P11): what the magnetic must do, entered one of three
@@ -81,6 +82,7 @@ export default {
         },
         chooseConverter(item) {
             if (!(item.store in this.$stateStore.Wizards)) throw new Error(`Unknown converter wizard '${item.store}'`);
+            useLocalDesignsStore().startNew();
             this.$stateStore.resetMagneticTool();
             this.$stateStore.selectWorkflow('design');
             this.$stateStore.selectWizard(this.$stateStore.Wizards[item.store]);
@@ -93,7 +95,10 @@ export default {
             if (file == null) return;
             this.loadingFile = file.name;
             this.fileError = null;
+            // The loaded design is a new one in Continue; the one open before stays kept.
+            const before = useLocalDesignsStore().currentId;
             try {
+                useLocalDesignsStore().startNew();
                 await loadMasFile(file, {
                     masStore: this.masStore,
                     stateStore: this.$stateStore,
@@ -103,6 +108,7 @@ export default {
                     router: this.$router,
                 });
             } catch (error) {
+                if (before != null) useLocalDesignsStore().open(before);
                 this.fileError = `Could not open this file: ${error?.message ?? String(error)}`;
             } finally {
                 this.loadingFile = null;

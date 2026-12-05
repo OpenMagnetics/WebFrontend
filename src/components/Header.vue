@@ -11,6 +11,7 @@ import { ref } from 'vue'
 import { startTourForContext } from '../tours'
 import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
 import FlowHistoryControls from './FlowHistoryControls.vue'
+import FlowDesignMenus from './FlowDesignMenus.vue'
 const baseUrl = import.meta.env.BASE_URL
 import '../assets/scss/custom.scss'
 </script>
@@ -369,7 +370,11 @@ export default {
                             {{"Alf's Musings"}}
                         </a>
                     </li>
-                    <li class="nav-item dropdown" @click.stop>
+                    <!-- The design flow's New and Continue (design-flow P15) take the place of New Magnetic and Continue design. -->
+                    <li v-if="designFlow === DesignFlow.Bench" class="nav-item d-flex align-items-center mx-1" data-cy="Header-flow-design-menus">
+                        <FlowDesignMenus dataTestLabel="Header" />
+                    </li>
+                    <li v-if="designFlow !== DesignFlow.Bench" class="nav-item dropdown" @click.stop>
                         <a
                             data-cy="Header-new-magnetic-toggle"
                             :class="headerTogglerIsVisible? '' : 'mx-1'"
@@ -497,7 +502,7 @@ export default {
                             <i class="mr-2 pi pi-objects-column"></i>{{'Build bench'}}
                         </button>
                     </li>
-                    <li v-if="$stateStore.isAnyDesignLoaded() && $route.name != 'MagneticTool'" class="nav-item">
+                    <li v-if="designFlow !== DesignFlow.Bench && $stateStore.isAnyDesignLoaded() && $route.name != 'MagneticTool'" class="nav-item">
                         <span class="nav-item">
                             <button
                                 data-cy="Header-donate-link"
