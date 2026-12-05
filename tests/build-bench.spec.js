@@ -7,6 +7,9 @@
  *          design's structure as the classic builder holds it, and the engine draws it.
  * BENCH-3: a change made on the bench is the design's: the classic builder shows it after switching back.
  * BENCH-4: the spec sheet (P3) is folded by default; its verdicts are MKF's check_requirement; Go to opens the part.
+ * BENCH-5: the results strip (P4) shows the simulation's numbers under the drawing without opening anything, the loss
+ *          density over MKF's box of the part, and a core MKF finds saturating in the danger colour.
+ * BENCH-6: with two windings the strip shows MKF's leakage inductance of the second winding.
  */
 import { test, expect } from './_coverage.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
@@ -20,12 +23,26 @@ async function switchDesignFlow(page) {
     for (let i = 0; i < 5; i++) await egg.click();
 }
 
-async function buckDesignInBuilder(page) {
-    await openWizard(page, 'Buck-link');
+async function designInBuilder(page, wizard) {
+    await openWizard(page, wizard);
     await runAnalytical(page);
     await goToMagneticBuilder(page);
     await runCoreAdviser(page);
     await adviseAllWiresAndWait(page);
+}
+
+const buckDesignInBuilder = (page) => designInBuilder(page, 'Buck-link');
+
+/** The strip's cell values as numbers (data-value), and the simulation's outputs for the point shown. */
+async function stripAndOutputs(page) {
+    return page.evaluate(() => {
+        const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+        const mas = pinia._s.get('mas').mas;
+        const op = pinia._s.get('state').currentOperatingPoint ?? 0;
+        const cells = Object.fromEntries([...document.querySelectorAll('[data-cy^="BuildBench-MagneticBuilder-Bench-Results-"][data-value]')]
+            .map((cell) => [cell.dataset.cy.replace('BuildBench-MagneticBuilder-Bench-Results-', ''), Number(cell.dataset.value)]));
+        return { cells, outputs: JSON.parse(JSON.stringify(mas.outputs?.[op] ?? null)) };
+    });
 }
 
 test.describe('Build bench', () => {
@@ -131,5 +148,79 @@ test.describe('Build bench', () => {
         await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toHaveAttribute('aria-expanded', 'false');
         await sheet('-go-magnetizingInductance-0').click();
         await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('BENCH-5: the results strip shows the simulation under the drawing, and a saturating core in the danger colour', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+
+        const cell = (key) => page.locator(`[data-cy="${MB}-Bench-Results-${key}"]`);
+        // In view without opening the dock or the sheet.
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toBeVisible();
+        await expect(page.locator(`[data-cy="${MB}-Bench-Dock-numbers"]`)).toBeHidden();
+        // One winding: no leakage cell.
+        await expect(cell('leakageInductance')).toHaveCount(0);
+        for (const key of ['magnetizingInductance', 'coreLosses', 'windingLosses', 'totalLosses', 'lossDensity', 'hottestPoint']) {
+            await expect(cell(key)).toHaveAttribute('data-value', /\d/, { timeout: 90000 });
+        }
+
+        // Every number is the simulation's own; the loss density is the total over MKF's box of the part. The
+        // strip is read once it has drawn the last simulation (the bench simulates again when it opens).
+        await expect.poll(async () => {
+            const { cells, outputs } = await stripAndOutputs(page);
+            return cells.windingLosses === outputs?.windingLosses?.windingLosses && cells.hottestPoint === outputs?.temperature?.maximumTemperature;
+        }, { timeout: 60000 }).toBe(true);
+        const { cells, outputs } = await stripAndOutputs(page);
+        expect(cells.magnetizingInductance).toBe(outputs.inductance.magnetizingInductance.magnetizingInductance.nominal);
+        expect(cells.coreLosses).toBe(outputs.coreLosses.coreLosses);
+        expect(cells.windingLosses).toBe(outputs.windingLosses.windingLosses);
+        expect(cells.totalLosses).toBeCloseTo(outputs.coreLosses.coreLosses + outputs.windingLosses.windingLosses, 12);
+        expect(cells.hottestPoint).toBe(outputs.temperature.maximumTemperature);
+        const box = await page.evaluate(async () => {
+            const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+            const d = await pinia._s.get('magneticBuilderTaskQueue').getMaximumDimensions(pinia._s.get('mas').mas.magnetic);
+            return d[0] * d[1] * d[2];
+        });
+        expect(cells.lossDensity).toBeCloseTo(cells.totalLosses / box / 1e6, 9);
+        await expect(cell('lossDensity-value')).toContainText('W/cm³');
+        await expect(cell('magnetizingInductance')).not.toHaveClass(/rstrip-danger/);
+
+        // MKF's CORE_SATURATES finding on this point marks the inductance and the losses, with its message on hover,
+        // and not the winding losses. The bench's own simulation may still replace the findings set here, so the
+        // finding is set again until the strip shows it.
+        const marks = () => page.evaluate(() => {
+            const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+            const findings = pinia._s.get('simulationFindings');
+            const masId = pinia._s.get('mas').$id;
+            if (!findings.of(masId).some((f) => f.message === 'The core saturates (test finding).')) {
+                const op = pinia._s.get('state').currentOperatingPoint ?? 0;
+                findings.set(masId, [{ operatingPointIndex: op, code: 'CORE_SATURATES', message: 'The core saturates (test finding).' }]);
+            }
+            return ['magnetizingInductance', 'coreLosses', 'totalLosses', 'windingLosses'].map((key) => {
+                const el = document.querySelector(`[data-cy="BuildBench-MagneticBuilder-Bench-Results-${key}"]`);
+                return `${key}:${el.classList.contains('rstrip-danger')}:${(el.getAttribute('title') ?? '').includes('The core saturates (test finding).')}`;
+            }).join(' ');
+        });
+        await expect.poll(marks, { timeout: 60000 }).toBe('magnetizingInductance:true:true coreLosses:true:true totalLosses:true:true windingLosses:false:false');
+    });
+
+    test('BENCH-6: with two windings the results strip shows the leakage inductance of the second', async ({ page }) => {
+        await designInBuilder(page, 'Flyback-link');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+
+        const leakage = page.locator(`[data-cy="${MB}-Bench-Results-leakageInductance"]`);
+        await expect(leakage).toHaveAttribute('data-value', /\d/, { timeout: 90000 });
+        await expect.poll(async () => {
+            const { cells, outputs } = await stripAndOutputs(page);
+            return cells.leakageInductance === outputs?.inductance?.leakageInductance?.leakageInductancePerWinding?.[1]?.nominal;
+        }, { timeout: 60000 }).toBe(true);
+        const { cells, outputs } = await stripAndOutputs(page);
+        const perWinding = outputs.inductance.leakageInductance.leakageInductancePerWinding;
+        // MKF lists one entry per winding, the primary's own (0) first.
+        expect(cells.leakageInductance).toBe(perWinding[1].nominal);
+        expect(cells.leakageInductance).toBeGreaterThan(0);
+        await expect(leakage).toHaveAttribute('title', /referred to/);
     });
 });
