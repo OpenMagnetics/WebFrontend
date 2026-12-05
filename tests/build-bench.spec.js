@@ -6,6 +6,7 @@
  * BENCH-2: five clicks on the footer logo switch this browser to the bench; the bench shows the open
  *          design's structure as the classic builder holds it, and the engine draws it.
  * BENCH-3: a change made on the bench is the design's: the classic builder shows it after switching back.
+ * BENCH-4: the spec sheet (P3) is folded by default; its verdicts are MKF's check_requirement; Go to opens the part.
  */
 import { test, expect } from './_coverage.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
@@ -86,5 +87,49 @@ test.describe('Build bench', () => {
         await expect(page).toHaveURL(/\/magnetic_tool$/);
         await expect(page.locator('[data-cy="Header-build-bench-link"]')).toHaveCount(0);
         await expect(numberInput(page.locator('[data-cy$="-NumberTurns-container"]').first())).toHaveValue(String(turns), { timeout: 60000 });
+    });
+
+    test('BENCH-4: the spec sheet judges the requirements with MKF, folded by default, and Go to opens the part', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+
+        const sheet = (suffix) => page.locator(`[data-cy="${MB}-Bench-SpecSheet${suffix}"]`);
+        // Folded by default: the counts show, the rows do not.
+        await expect(sheet('')).toBeVisible();
+        await expect(sheet('-counts')).toBeVisible();
+        await expect(sheet('-body')).toHaveCount(0);
+        await sheet('-fold').click();
+        await expect(sheet('-body')).toBeVisible();
+
+        // The magnetizing inductance row carries the simulated value and MKF's own verdict on it.
+        const row = sheet('-row-magnetizingInductance-0');
+        await expect(row).toHaveAttribute('data-verdict', /^(pass|fail)$/, { timeout: 90000 });
+        const expected = await page.evaluate(async (s) => {
+            const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+            const mas = pinia._s.get('mas').mas;
+            const op = pinia._s.get('state').currentOperatingPoint ?? 0;
+            const value = mas.outputs[op].inductance.magnetizingInductance.magnetizingInductance.nominal;
+            return (await pinia._s.get('magneticBuilderTaskQueue').checkRequirement(mas.inputs.designRequirements.magnetizingInductance, value)) ? 'pass' : 'fail';
+        });
+        await expect(row).toHaveAttribute('data-verdict', expected);
+
+        // A requirement the design cannot meet fails, and its Go to opens the core.
+        await page.evaluate(() => {
+            const mas = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas;
+            mas.inputs.designRequirements.magnetizingInductance = { maximum: 1e-12 };
+            mas.inputs.designRequirements.maximumDimensions = { width: 1, height: 1, depth: 1 };
+        });
+        await expect(row).toHaveAttribute('data-verdict', 'fail', { timeout: 30000 });
+        await expect(sheet('-count-fail')).not.toContainText(/^\s*0/);
+        // A 1 m box holds any part: MKF passes it, with the part's own three dimensions as the value.
+        const box = sheet('-row-maximumDimensions-0');
+        await expect(box).toHaveAttribute('data-verdict', 'pass', { timeout: 60000 });
+        await expect(sheet('-value-maximumDimensions-0')).toContainText(' x ');
+
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toHaveAttribute('aria-expanded', 'false');
+        await sheet('-go-magnetizingInductance-0').click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toHaveAttribute('aria-expanded', 'true');
     });
 });
