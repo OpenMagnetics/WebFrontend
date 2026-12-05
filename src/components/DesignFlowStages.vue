@@ -14,7 +14,7 @@ export const Stage = Object.freeze({
 
 const STAGES = Object.freeze([
     { key: Stage.Specify, label: 'Specify', route: '/specify', title: 'What the magnetic must do: a converter, requirements and operating points, or a file' },
-    { key: Stage.Explore, label: 'Explore', subsection: 'magneticAdviser', title: 'Candidate designs, from the magnetic adviser' },
+    { key: Stage.Explore, label: 'Explore', route: '/explore', title: 'Candidate designs, two side by side, and cores like the design\'s' },
     { key: Stage.Build, label: 'Build', route: '/build', title: 'The bench: core, windings and arrangement' },
     { key: Stage.Verify, label: 'Verify', subsection: 'magneticSummary', title: 'The summary of the design' },
     { key: Stage.Release, label: 'Release', subsection: 'magneticSummary', title: 'Exports are in the summary for now' },

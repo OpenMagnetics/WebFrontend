@@ -110,10 +110,7 @@ export default {
             }
         },
         async goExplore() {
-            this.$stateStore.selectWorkflow('design');
-            this.$stateStore.selectTool('magneticBuilder');
-            this.$stateStore.setCurrentToolSubsection('magneticAdviser');
-            await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
+            await this.$router.push({ name: 'ExploreStage' });
         },
         async goBuild() {
             await this.$router.push(`${import.meta.env.BASE_URL}build`);

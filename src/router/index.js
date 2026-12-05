@@ -49,6 +49,13 @@ const routes = [
         beforeEnter: () => (isBench() ? true : { path: '/wizards_landing' }),
     },
     {
+        // The Explore stage of the design-flow redesign (P12): candidates, compare, cores like the design's.
+        path: '/explore',
+        name: 'ExploreStage',
+        component: () => import('../views/ExploreStage.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
+    },
+    {
         // Winding Studio dev harness (winding-studio feature branch): mounts
         // the studio without the builder machinery, for development + e2e.
         path: '/winding_studio_dev',
