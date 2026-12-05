@@ -10,10 +10,18 @@
  * BENCH-5: the results strip (P4) shows the simulation's numbers under the drawing without opening anything, the loss
  *          density over MKF's box of the part, and a core MKF finds saturating in the danger colour.
  * BENCH-6: with two windings the strip shows MKF's leakage inductance of the second winding.
+ * BENCH-7: the kind of magnetic (P5) follows the core; choosing another kind names the parts after it and narrows the
+ *          core editor's families to the kind's, keeps the core until one of the kind is chosen, and leaves the
+ *          classic builder unfiltered.
+ * BENCH-8: one history (P6) of screens and changes: from another screen Undo returns to the bench, once more it
+ *          reverts the last change, Redo puts it back; a kept screen is listed.
+ * BENCH-9: focus aids (P7): a finished design opens with the structure folded and one line saying what is next; a
+ *          missing core opens it on the core with one main button; finished parts are one line; Focus mode fades the
+ *          parts not being worked on and stays on in this browser.
  */
 import { test, expect } from './_coverage.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
-import { adviseAllWiresAndWait, numberInput } from './utils/builder-helpers.js';
+import { adviseAllWiresAndWait, numberInput, selectOptions, pickOption, pickFirstOption } from './utils/builder-helpers.js';
 
 const MB = 'BuildBench-MagneticBuilder';
 const store = (name) => `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('${name}')`;
@@ -32,6 +40,14 @@ async function designInBuilder(page, wizard) {
 }
 
 const buckDesignInBuilder = (page) => designInBuilder(page, 'Buck-link');
+
+/** The structure folds on a finished design (P7): open it, once it has settled folded. */
+async function openStructure(page) {
+    const fold = page.locator(`[data-cy="${MB}-Bench-Structure-fold"]`);
+    await expect(fold).toHaveAttribute('aria-expanded', 'false', { timeout: 30000 });
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+}
 
 /** The strip's cell values as numbers (data-value), and the simulation's outputs for the point shown. */
 async function stripAndOutputs(page) {
@@ -66,7 +82,8 @@ test.describe('Build bench', () => {
         await expect(page).toHaveURL(/\/build$/);
         await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible();
 
-        // The structure states what the classic builder holds.
+        // The structure states what the classic builder holds (folded on a finished design: opened to read it).
+        await openStructure(page);
         await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toContainText(shape);
         const turns = mas.coil.functionalDescription[0].numberTurns;
         await expect(page.locator(`[data-cy="${MB}-Bench-node-windings"]`)).toContainText(`${turns} turns`);
@@ -222,5 +239,151 @@ test.describe('Build bench', () => {
         expect(cells.leakageInductance).toBe(perWinding[1].nominal);
         expect(cells.leakageInductance).toBeGreaterThan(0);
         await expect(leakage).toHaveAttribute('title', /referred to/);
+    });
+
+    test('BENCH-7: the kind of magnetic follows the core, and another kind names the parts and narrows the cores', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        const family = await page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape.family`);
+        expect(family, 'the buck design starts on a two-piece set').not.toMatch(/^(t|drum.*|molded|rod|planar.*)$/);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+
+        await openStructure(page);
+        const kindTitle = page.locator(`[data-cy="${MB}-Bench-Kind-title"]`);
+        await expect(kindTitle).toHaveText('Two-piece set');
+        const partTitle = (part) => page.locator(`[data-cy="${MB}-Bench-node-${part}"] .bench-node-title`);
+        await expect(partTitle('core')).toHaveText('Core and gap');
+
+        // The window lists the kinds with the cores each offers; a toroid offers the T family.
+        await page.locator(`[data-cy="${MB}-Bench-Kind-change"]`).click();
+        const toroid = page.locator(`[data-cy="${MB}-Bench-Kind-option-toroid"]`);
+        await expect(toroid).toBeEnabled({ timeout: 60000 });
+        await expect(toroid).toContainText('Cores: T');
+        await toroid.click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-Kind-window"]`)).toHaveCount(0);
+
+        // The parts are named for a toroid, the core stays until a toroid is chosen, and its editor is open.
+        await expect(kindTitle).toHaveText('Toroid');
+        await expect(partTitle('core')).toHaveText('Core');
+        await expect(partTitle('arrangement')).toHaveText('Arrangement around the ring');
+        // A toroid states no gap.
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).not.toContainText(/gap/i);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Kind-pending"]`)).toBeVisible();
+        expect(await page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape.family`)).toBe(family);
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toHaveAttribute('aria-expanded', 'true');
+
+        // The core editor offers the toroid family, and the core's own family so the design stays readable.
+        await expect.poll(async () => (await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies')).sort().join(','), { timeout: 60000 })
+            .toBe(['T', family.toUpperCase()].sort().join(','));
+
+        // Choosing a toroid makes the core's kind the design's.
+        await pickOption(page, '-AdvancedCoreInfo-ShapeFamilies', 'T');
+        await pickFirstOption(page, '-AdvancedCoreInfo-ShapeNames');
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape.family`), { timeout: 60000 }).toBe('t');
+        await expect(page.locator(`[data-cy="${MB}-Bench-Kind-pending"]`)).toHaveCount(0);
+        await expect(kindTitle).toHaveText('Toroid');
+
+        // The smallest toroid does not take this winding: the results of the earlier core are not shown as its.
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`)).toContainText('not wound yet', { timeout: 60000 });
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'stale');
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-magnetizingInductance-value"]`)).toHaveText('–');
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-coreLosses"]`)).not.toHaveAttribute('data-value', /./);
+
+        // The classic builder lists every family again.
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/magnetic_tool$/);
+        await expect.poll(async () => (await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies')).length, { timeout: 60000 }).toBeGreaterThan(5);
+    });
+
+    test('BENCH-8: one history of screens and changes: Undo returns to the screen, then reverts the change', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+        const turnsNow = () => page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription[0].numberTurns`);
+        const before = await turnsNow();
+
+        // A change on the bench is a step, named by what changed.
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        const benchTurns = numberInput(page.locator(`[data-cy="${MB}-Bench-editor-windings"] [data-cy$="-NumberTurns-container"]`).first());
+        await benchTurns.click({ clickCount: 3 });
+        await benchTurns.fill(String(before + 3));
+        await benchTurns.press('Tab');
+        await expect.poll(turnsNow, { timeout: 30000 }).toBe(before + 3);
+        const undo = page.locator('[data-cy="Header-History-undo"]');
+        await expect(undo).toHaveAttribute('title', new RegExp(`${before + 3} turns`), { timeout: 30000 });
+
+        // Another screen is a step too.
+        await page.locator('[data-cy="BuildBench-stage-specify"]').click();
+        await expect(page).toHaveURL(/\/magnetic_tool$/);
+        await expect(undo).toHaveAttribute('title', /Undo: Specify/);
+
+        // Undo returns to the bench, with the change still there...
+        await undo.click();
+
+        await expect(page).toHaveURL(/\/build$/);
+        await expect(page.locator('[data-cy="Header-History-notice"]')).toContainText('Back to Build');
+        expect(await turnsNow()).toBe(before + 3);
+
+        // ...then reverts the change (as many steps as the change took), saying what it undid.
+        await expect.poll(async () => {
+            if (await turnsNow() === before) return true;
+            const title = await undo.getAttribute('title');
+            if (!/turns/.test(title ?? '')) return `next undo is not the turns change: ${title}`;
+            await undo.click();
+            return false;
+        }, { timeout: 30000 }).toBe(true);
+        await expect(page.locator('[data-cy="Header-History-notice"]')).toContainText('Undone: Windings');
+        await openStructure(page);
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-windings"]`)).toContainText(`${before} turns`);
+
+        // Redo puts it back.
+        await expect.poll(async () => {
+            if (await turnsNow() === before + 3) return true;
+            await page.locator('[data-cy="Header-History-redo"]').click();
+            return false;
+        }, { timeout: 30000 }).toBe(true);
+
+        // The list shows both kinds of step; the bench can be kept.
+        await page.locator('[data-cy="Header-History-open"]').click();
+        await expect(page.locator('[data-cy="Header-History-list"] [data-kind="edit"]').first()).toBeVisible();
+        await expect(page.locator('[data-cy="Header-History-list"] [data-kind="screen"]').first()).toBeVisible();
+        await page.locator('[data-cy="Header-History-keep"]').click();
+        await expect(page.locator('[data-cy="Header-History-kept"]')).toContainText('Build');
+    });
+
+    test('BENCH-9: focus aids: folding by completeness, the next step and its button, one-line parts, Focus mode', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+
+        // A finished design: the structure is folded and the next step is the spec sheet.
+        const fold = page.locator(`[data-cy="${MB}-Bench-Structure-fold"]`);
+        await expect(fold).toHaveAttribute('aria-expanded', 'false', { timeout: 30000 });
+        const next = page.locator(`[data-cy="${MB}-Bench-Next"]`);
+        await expect(next).toContainText('Every part is set');
+        await page.locator(`[data-cy="${MB}-Bench-Next-button"]`).click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-SpecSheet-body"]`)).toBeVisible();
+
+        // Opened, a finished part that is not selected says one line.
+        await fold.click();
+        await page.locator(`[data-cy="${MB}-Bench-node-core"]`).click();
+        const windings = page.locator(`[data-cy="${MB}-Bench-node-windings"]`);
+        await expect(windings).toHaveClass(/bench-node-done/);
+        await expect(windings.locator('.bench-node-line')).toHaveCount(1);
+
+        // A kind whose core is not chosen yet: the next step names it, and its button opens the core.
+        await page.locator(`[data-cy="${MB}-Bench-Kind-change"]`).click();
+        await page.locator(`[data-cy="${MB}-Bench-Kind-option-toroid"]`).click();
+        await expect(next).toContainText('Next: choose a toroid core');
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        await page.locator(`[data-cy="${MB}-Bench-Next-button"]`).click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toHaveAttribute('aria-expanded', 'true');
+
+        // Focus mode fades the parts not being worked on and is kept in this browser.
+        await page.locator(`[data-cy="${MB}-Bench-View-button"]`).click();
+        await page.locator(`[data-cy="${MB}-Bench-focus-mode"]`).click();
+        await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toHaveClass(/bench-focus/);
+        await expect.poll(() => page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`).evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5');
+        expect(await page.evaluate(() => localStorage.getItem('om.focusMode'))).toBe('on');
     });
 });

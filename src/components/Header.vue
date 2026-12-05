@@ -10,6 +10,7 @@ import { useElementVisibility  } from '@vueuse/core'
 import { ref } from 'vue'
 import { startTourForContext } from '../tours'
 import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
+import FlowHistoryControls from './FlowHistoryControls.vue'
 const baseUrl = import.meta.env.BASE_URL
 import '../assets/scss/custom.scss'
 </script>
@@ -502,6 +503,10 @@ export default {
                             </button>
                         </li>
                       </ul>
+                    </li>
+                    <li v-if="designFlow === DesignFlow.Bench" class="nav-item d-flex align-items-center mx-1" data-cy="Header-flow-history">
+                        <!-- The design flow's one history: screens and changes (design-flow P6). -->
+                        <FlowHistoryControls dataTestLabel="Header" />
                     </li>
                     <li v-if="designFlow === DesignFlow.Bench && $route.name != 'BuildBench'" class="nav-item">
                         <button

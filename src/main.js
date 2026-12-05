@@ -29,6 +29,7 @@ import { useEngineDiagnosticsStore, drainEngineLogAfterCoreLossCalculations, log
 import { setNoticeSink } from 'WebSharedComponents/assets/js/notices.js'
 import { installKirchhoffHandoff } from '/src/composables/kirchhoffHandoff'
 import { installMasHandoff } from '/src/composables/masHandoff'
+import { startFlowHistory } from '/src/assets/js/flowHistoryTracker.js'
 
 // PrimeVue: Aura dark preset, tinted with the OM teal as primary
 import PrimeVue from 'primevue/config'
@@ -383,6 +384,8 @@ function interceptConsole() {
 // Delay interception slightly to ensure Pinia is ready
 setTimeout(interceptConsole, 100);
 
+// The design flow's one history (design-flow P6): screens and design edits, recorded while the flow is on.
+app.provide('flowHistory', startFlowHistory(router));
 app.mount("#app");
 
 // If Kirchhoff opened us to design a magnetic, wire the cross-origin handoff (no-op otherwise).
