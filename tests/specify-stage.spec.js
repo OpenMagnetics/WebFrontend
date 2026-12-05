@@ -11,12 +11,8 @@
  * SPEC-4: a file that is not a MAS design is refused in the page, saying why.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { runAnalytical, designMagneticBtn, reviewSpecsBtn, analyticalBtn } from './utils/index.js';
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 /** Turns the flow on from the home page, then opens Specify. */
 async function openSpecify(page) {

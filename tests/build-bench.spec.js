@@ -20,16 +20,12 @@
  *          parts not being worked on and stays on in this browser.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
 import { adviseAllWiresAndWait, numberInput, selectOptions, pickOption, pickFirstOption } from './utils/builder-helpers.js';
 
 const MB = 'BuildBench-MagneticBuilder';
 const store = (name) => `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('${name}')`;
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 async function designInBuilder(page, wizard) {
     await openWizard(page, wizard);
@@ -385,5 +381,40 @@ test.describe('Build bench', () => {
         await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toHaveClass(/bench-focus/);
         await expect.poll(() => page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`).evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5');
         expect(await page.evaluate(() => localStorage.getItem('om.focusMode'))).toBe('on');
+    });
+
+    test('BENCH-10: with no design open, the bench leads to the converters of Specify', async ({ page }) => {
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        await expect(page.locator('[data-cy="BuildBench-no-design"]')).toBeVisible();
+        await page.locator('[data-cy="BuildBench-start-converter"]').click();
+        await expect(page).toHaveURL(/\/specify\?view=converter$/);
+    });
+
+    test('BENCH-11: Settings opens from the header, and with automatic redraw and simulation off the bench offers them by hand', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+
+        await page.locator('[data-cy="Header-settings-button"]').click();
+        await expect(page.locator('[data-cy="Header-SettingsModal"]')).toBeVisible();
+        await page.keyboard.press('Escape');
+
+        const redraw = page.locator(`[data-cy="${MB}-Bench-Redraw"]`);
+        const simulate = page.locator(`[data-cy="${MB}-Bench-Resimulate"]`);
+        await expect(redraw).toHaveCount(0);
+        await expect(simulate).toHaveCount(0);
+        await page.evaluate(`${store('settings')}.magneticBuilderSettings.autoRedraw = false; ${store('magneticBuilderSettings')}.enableAutoSimulation = false;`);
+        await expect(redraw).toBeVisible();
+        await expect(simulate).toBeVisible();
+
+        // A change to the operating point leaves the results of the design before it: nothing simulates by itself.
+        await page.evaluate(`${store('mas')}.mas.inputs.operatingPoints[0].conditions.ambientTemperature += 10`);
+        await expect(strip).toHaveAttribute('data-outputs', 'stale');
+        await simulate.click();
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
     });
 });

@@ -12,7 +12,7 @@ import DesignFlowStages from '../components/DesignFlowStages.vue'
  * classic builder edits, so the two can be switched at any time). Reached only through the footer's
  * easter egg (router guard on /build).
  *
- * The stage bar is the flow's (DesignFlowStages); a stage not built yet opens today's screen that does its job.
+ * The stage bar is the flow's (DesignFlowStages).
  */
 
 export default {
@@ -60,7 +60,7 @@ export default {
                 <h1>No design is open</h1>
                 <p>The bench works on the design open in this browser. Start one from a converter or from its requirements, then come back here.</p>
                 <div class="bench-empty-actions">
-                    <router-link class="bench-empty-btn bench-empty-btn-main" to="/wizards_landing" data-cy="BuildBench-start-converter">Start from a converter</router-link>
+                    <router-link class="bench-empty-btn bench-empty-btn-main" :to="{ name: 'SpecifyStage', query: { view: 'converter' } }" data-cy="BuildBench-start-converter">Start from a converter</router-link>
                     <button type="button" class="bench-empty-btn" data-cy="BuildBench-start-requirements" @click="startFromRequirements">Start from requirements</button>
                 </div>
             </div>

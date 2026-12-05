@@ -5,12 +5,8 @@
  *        from the first, and "Open in Build" puts that candidate on the bench.
  */
 import { test, expect } from '../_coverage.js';
+import { switchDesignFlow } from '../utils/designFlow.js';
 import { runAnalytical, designMagneticBtn, analyticalBtn, runMagneticAdviser } from '../utils/index.js';
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 /** A buck design made in Specify, handed to the bench. */
 async function buckDesign(page) {

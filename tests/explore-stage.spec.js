@@ -7,12 +7,8 @@
  * EXP-3 (tests/scenarios/explore-compare.spec.js, @heavy): two adviser candidates compared.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { runAnalytical, designMagneticBtn, analyticalBtn } from './utils/index.js';
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 /** A buck design made in Specify, handed to the bench. */
 async function buckDesign(page) {

@@ -5,14 +5,10 @@
  * REL-2: a finished design: the MAS file downloads with the design in it, and a circuit model (ngspice) downloads.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
 import { adviseAllWiresAndWait } from './utils/builder-helpers.js';
 import fs from 'node:fs';
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 test.describe('Release stage', () => {
     test.describe.configure({ timeout: 300000 });

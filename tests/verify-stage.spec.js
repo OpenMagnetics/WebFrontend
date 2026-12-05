@@ -6,15 +6,11 @@
  *        straight after a reload), the whole spec sheet with MKF's verdicts, and "Go to" opens the part on the bench.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
 import { adviseAllWiresAndWait } from './utils/builder-helpers.js';
 
 const store = (name) => `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('${name}')`;
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 test.describe('Verify stage', () => {
     test.describe.configure({ timeout: 300000 });

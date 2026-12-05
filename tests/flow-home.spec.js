@@ -7,12 +7,8 @@
  * FHOME-3: with a design kept in this browser, the home offers it under "Where you left off", and Continue opens it.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { analyticalBtn } from './utils/index.js';
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 test.describe('Design flow home', () => {
     test.describe.configure({ timeout: 300000 });

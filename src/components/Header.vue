@@ -12,6 +12,7 @@ import { startTourForContext } from '../tours'
 import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
 import FlowHistoryControls from './FlowHistoryControls.vue'
 import FlowDesignMenus from './FlowDesignMenus.vue'
+import MagneticBuilderSettings from './Toolbox/Settings/MagneticBuilderSettings.vue'
 const baseUrl = import.meta.env.BASE_URL
 import '../assets/scss/custom.scss'
 </script>
@@ -38,6 +39,7 @@ export default {
         const cloudDesignStore = useCloudDesignStore();
         const loading = false;
         const loadingMasFileName = null;
+        const flowSettingsVisible = false;
         const bugReporterVisible = false;
         const accountModalVisible = false;
         // The topology wizards, grouped by converter family behind fly-out submenus
@@ -51,6 +53,7 @@ export default {
             cloudDesignStore,
             loading,
             loadingMasFileName,
+            flowSettingsVisible,
             bugReporterVisible,
             accountModalVisible,
             savingToCloud: false,
@@ -373,7 +376,7 @@ export default {
                     <!-- The design flow's New and Continue (design-flow P15) take the place of New Magnetic and Continue design. -->
                     <li v-if="designFlow === DesignFlow.Bench" class="nav-item d-flex align-items-center mx-1" data-cy="Header-flow-design-menus">
                         <FlowDesignMenus dataTestLabel="Header" />
-                        <router-link class="nav-link px-2" to="/library" data-cy="Header-library-link"><i class="mr-1 pi pi-book"></i>Library</router-link>
+                        <router-link class="nav-link px-2 text-nowrap d-inline-flex align-items-center" to="/library" data-cy="Header-library-link"><i class="mr-1 pi pi-book"></i>Library</router-link>
                     </li>
                     <li v-if="designFlow !== DesignFlow.Bench" class="nav-item dropdown" @click.stop>
                         <a
@@ -492,6 +495,11 @@ export default {
                     <li v-if="designFlow === DesignFlow.Bench" class="nav-item d-flex align-items-center mx-1" data-cy="Header-flow-history">
                         <!-- The design flow's one history: screens and changes (design-flow P6). -->
                         <FlowHistoryControls dataTestLabel="Header" />
+                    </li>
+                    <li v-if="designFlow === DesignFlow.Bench" class="nav-item d-flex align-items-center mx-1">
+                        <!-- The design flow's Settings (the builder's: drawing, simulation, models); classic opens it from the tool menu. -->
+                        <button type="button" class="btn btn-sm btn-outline-secondary" title="Settings" aria-label="Settings" data-cy="Header-settings-button" @click="flowSettingsVisible = true"><i class="pi pi-cog"></i></button>
+                        <MagneticBuilderSettings v-model:visible="flowSettingsVisible" dataTestLabel="Header" modalName="Header-SettingsModal" />
                     </li>
                     <li v-if="designFlow === DesignFlow.Bench && $route.name != 'BuildBench'" class="nav-item">
                         <button

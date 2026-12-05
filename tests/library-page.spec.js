@@ -7,11 +7,7 @@
  *        Catalogue parts leads to the catalogue.
  */
 import { test, expect } from './_coverage.js';
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
+import { switchDesignFlow } from './utils/designFlow.js';
 
 test.describe('Library', () => {
     test.describe.configure({ timeout: 300000 });

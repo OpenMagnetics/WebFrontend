@@ -7,15 +7,11 @@
  *         and the first stays kept; Continue opens the first again, with its own magnetic.
  */
 import { test, expect } from './_coverage.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { runAnalytical, designMagneticBtn, analyticalBtn } from './utils/index.js';
 import { adviseAllWiresAndWait } from './utils/builder-helpers.js';
 
 const store = (name) => `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('${name}')`;
-
-async function switchDesignFlow(page) {
-    const egg = page.locator('[data-cy="Footer-design-flow-switch"]');
-    for (let i = 0; i < 5; i++) await egg.click();
-}
 
 test.describe('Design menus', () => {
     test.describe.configure({ timeout: 300000 });
