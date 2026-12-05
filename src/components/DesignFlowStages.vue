@@ -17,7 +17,7 @@ const STAGES = Object.freeze([
     { key: Stage.Explore, label: 'Explore', route: '/explore', title: 'Candidate designs, two side by side, and cores like the design\'s' },
     { key: Stage.Build, label: 'Build', route: '/build', title: 'The bench: core, windings and arrangement' },
     { key: Stage.Verify, label: 'Verify', route: '/verify', title: 'The design checked whole: results, requirements and the engine\'s findings' },
-    { key: Stage.Release, label: 'Release', subsection: 'magneticSummary', title: 'Exports are in the summary for now' },
+    { key: Stage.Release, label: 'Release', route: '/release', title: 'Every download of the design in one place' },
 ]);
 
 export default {

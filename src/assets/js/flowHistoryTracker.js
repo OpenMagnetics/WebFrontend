@@ -29,6 +29,7 @@ const ROUTE_LABELS = Object.freeze({
     '/specify': 'Specify',
     '/explore': 'Explore',
     '/verify': 'Verify',
+    '/release': 'Release',
     '/wizards': 'Specify: converter',
     '/wizards_landing': 'Specify: choose a converter',
     '/designs': 'My designs',

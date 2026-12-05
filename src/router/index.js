@@ -49,6 +49,13 @@ const routes = [
         beforeEnter: () => (isBench() ? true : { path: '/wizards_landing' }),
     },
     {
+        // The Release stage of the design-flow redesign (P14): every download in one place.
+        path: '/release',
+        name: 'ReleaseStage',
+        component: () => import('../views/ReleaseStage.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
+    },
+    {
         // The Verify stage of the design-flow redesign (P13): the design checked whole.
         path: '/verify',
         name: 'VerifyStage',

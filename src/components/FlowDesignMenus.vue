@@ -9,7 +9,7 @@ import { loadMasIntoApp } from '../services/loadMasIntoApp'
  * ways Specify offers, or on an empty bench; the design open now stays kept and is the first line of Continue.
  * Continue lists the designs kept in this browser (src/stores/localDesigns.js), the last one first.
  */
-const STAGE_ROUTES = Object.freeze({ Specify: { name: 'SpecifyStage', query: { view: 'requirements' } }, Explore: { name: 'ExploreStage' }, Verify: { name: 'VerifyStage' } });
+const STAGE_ROUTES = Object.freeze({ Specify: { name: 'SpecifyStage', query: { view: 'requirements' } }, Explore: { name: 'ExploreStage' }, Verify: { name: 'VerifyStage' }, Release: { name: 'ReleaseStage' } });
 
 function whenSaved(time) {
     const minutes = Math.round((Date.now() - time) / 60000);
