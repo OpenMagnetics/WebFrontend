@@ -915,7 +915,7 @@ export default {
           @update="updateErrorMessage"
         />
         <Dimension v-if="localData.currentOptions == 'The on-resistance of the MOSFET'"
-          :name="'mosfetOnResistance'" :tooltip="tooltipsConverterWizards['mosfetOnResistance']" :replaceTitle="'Rds(on)'" unit="Ω"
+          :name="'mosfetOnResistance'" :tooltip="tooltipsConverterWizards['mosfetOnResistance']" :replaceTitle="'Switch on-resistance'" unit="Ω"
           :dataTestLabel="dataTestLabel + '-MosfetOnResistance'"
           :min="0" :max="100"
           v-model="localData"
@@ -927,7 +927,7 @@ export default {
           @update="updateErrorMessage"
         />
         <Dimension v-else
-          :name="'maximumSwitchCurrent'" :tooltip="tooltipsConverterWizards['maximumSwitchCurrent']" :replaceTitle="'Max Isw'" unit="A"
+          :name="'maximumSwitchCurrent'" :tooltip="tooltipsConverterWizards['maximumSwitchCurrent']" :replaceTitle="'Maximum switch current'" unit="A"
           :dataTestLabel="dataTestLabel + '-MaximumSwitchCurrent'"
           :min="minimumMaximumScalePerParameter['current']['min']"
           :max="minimumMaximumScalePerParameter['current']['max']"
@@ -943,7 +943,7 @@ export default {
     </template>
 
     <template #conditions>
-      <Dimension :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards['switchingFrequency']" :replaceTitle="'Sw. Freq'" unit="Hz"
+      <Dimension :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards['switchingFrequency']" :replaceTitle="'Switching frequency'" unit="Hz"
         :dataTestLabel="dataTestLabel + '-SwitchingFrequency'"
         :min="minimumMaximumScalePerParameter['frequency']['min']"
         :max="minimumMaximumScalePerParameter['frequency']['max']"
@@ -955,7 +955,7 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
-      <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Temp'" unit=" C"
+      <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Ambient temperature'" unit=" C"
         :dataTestLabel="dataTestLabel + '-AmbientTemperature'"
         :min="minimumMaximumScalePerParameter['temperature']['min']"
         :max="minimumMaximumScalePerParameter['temperature']['max']"
@@ -968,7 +968,7 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
-      <Dimension :name="'diodeVoltageDrop'" :tooltip="tooltipsConverterWizards['diodeVoltageDrop']" :replaceTitle="'Diode Vd'" unit="V"
+      <Dimension :name="'diodeVoltageDrop'" :tooltip="tooltipsConverterWizards['diodeVoltageDrop']" :replaceTitle="'Diode forward voltage'" unit="V"
         :dataTestLabel="dataTestLabel + '-DiodeVoltageDrop'" :min="0" :max="10"
         v-model="localData"
         :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"

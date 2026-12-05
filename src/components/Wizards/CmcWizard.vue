@@ -476,7 +476,7 @@ export default {
       <!-- ── "I know the design I want" ── -->
       <div v-if="localData.designLevel == 'I know the design I want'">
         <Dimension
-          :name="'desiredInductance'" :tooltip="tooltipsConverterWizards['desiredInductance']" :replaceTitle="'CM Inductance'" unit="H"
+          :name="'desiredInductance'" :tooltip="tooltipsConverterWizards['desiredInductance']" :replaceTitle="'Common-mode inductance'" unit="H"
           :dataTestLabel="dataTestLabel + '-DesiredInductance'"
           :min="minimumMaximumScalePerParameter['inductance']['min']"
           :max="minimumMaximumScalePerParameter['inductance']['max']"
@@ -489,7 +489,7 @@ export default {
           @update="updateErrorMessage"
         />
         <Dimension
-          :name="'designFrequency'" :tooltip="tooltipsConverterWizards['designFrequency']" :replaceTitle="'Design freq'" unit="Hz"
+          :name="'designFrequency'" :tooltip="tooltipsConverterWizards['designFrequency']" :replaceTitle="'Design frequency'" unit="Hz"
           :dataTestLabel="dataTestLabel + '-DesignFrequency'"
           :min="1" :max="1e10"
           v-model="localData"
@@ -635,7 +635,7 @@ export default {
           </div>
           <div class="mt-1">
           <Dimension
-            :name="'parasiticCap_pF'" :tooltip="tooltipsConverterWizards['parasiticCap_pF']" :replaceTitle="'C parasitic'" unit="pF"
+            :name="'parasiticCap_pF'" :tooltip="tooltipsConverterWizards['parasiticCap_pF']" :replaceTitle="'Parasitic capacitance'" unit="pF"
             :min="0.01" :max="10000"
             v-model="localData"
             :labelWidthProportionClass="'col-6'" :valueWidthProportionClass="'col-6'"
@@ -695,7 +695,7 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
-      <Dimension :name="'lineImpedance'" :tooltip="tooltipsConverterWizards['lineImpedance']" :replaceTitle="'Line Z (LISN)'" unit="Ω"
+      <Dimension :name="'lineImpedance'" :tooltip="tooltipsConverterWizards['lineImpedance']" :replaceTitle="'Line impedance (LISN)'" unit="Ω"
         :dataTestLabel="dataTestLabel + '-LineImpedance'"
         :min="1" :max="1000"
         v-model="localData"
@@ -706,7 +706,7 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
-      <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Temperature'" unit=" ºC"
+      <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Ambient temperature'" unit=" ºC"
         :dataTestLabel="dataTestLabel + '-AmbientTemperature'"
         :min="minimumMaximumScalePerParameter['temperature']['min']"
         :max="minimumMaximumScalePerParameter['temperature']['max']"
@@ -725,7 +725,7 @@ export default {
            (which owns these same fields) isn't showing it. -->
       <template v-if="localData.designLevel === 'I know the design I want' || localData.specMode !== 'Estimate from noise'">
         <Dimension
-          :name="'parasiticCap_pF'" :tooltip="tooltipsConverterWizards['parasiticCap_pF']" :replaceTitle="'C parasitic'" unit="pF"
+          :name="'parasiticCap_pF'" :tooltip="tooltipsConverterWizards['parasiticCap_pF']" :replaceTitle="'Parasitic capacitance'" unit="pF"
           :dataTestLabel="dataTestLabel + '-ParasiticCapConditions'"
           :min="0.01" :max="10000"
           v-model="localData"
@@ -834,7 +834,7 @@ export default {
     </template>
 
       <template v-if="cmcDiagnostics" #diagnostics>
-      <DimensionReadOnly name="cmcInd" :tooltip="tooltipsConverterWizards['cmcInd']" :replaceTitle="'Computed L'" :value="cmcDiagnostics.computedInductance" unit="H" :numberDecimals="9" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-CmcInd'" />
+      <DimensionReadOnly name="cmcInd" :tooltip="tooltipsConverterWizards['cmcInd']" :replaceTitle="'Computed inductance'" :value="cmcDiagnostics.computedInductance" unit="H" :numberDecimals="9" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-CmcInd'" />
     </template>
   </ConverterWizardBase>
 </template>

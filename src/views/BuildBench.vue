@@ -3,6 +3,7 @@ import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import Header from '../components/Header.vue'
 import Footer from '../components/Footer.vue'
 import MagneticBuilder from '/MagneticBuilder/src/components/MagneticBuilder.vue'
+import DesignFlowStages from '../components/DesignFlowStages.vue'
 </script>
 
 <script>
@@ -11,21 +12,13 @@ import MagneticBuilder from '/MagneticBuilder/src/components/MagneticBuilder.vue
  * classic builder edits, so the two can be switched at any time). Reached only through the footer's
  * easter egg (router guard on /build).
  *
- * The other four stages are not built yet: their steps open today's screens of the magnetic tool.
+ * The stage bar is the flow's (DesignFlowStages); a stage not built yet opens today's screen that does its job.
  */
-const STAGES = [
-    { key: 'specify', label: 'Specify', subsection: 'designRequirements', title: 'Design requirements and operating points, in the classic tool' },
-    { key: 'explore', label: 'Explore', subsection: 'magneticAdviser', title: 'The magnetic adviser, in the classic tool' },
-    { key: 'build', label: 'Build', subsection: null, title: 'This bench' },
-    { key: 'verify', label: 'Verify', subsection: 'magneticSummary', title: 'The summary, in the classic tool' },
-    { key: 'release', label: 'Release', subsection: 'magneticSummary', title: 'Exports are in the summary of the classic tool' },
-];
 
 export default {
     data() {
         return {
             masStore: useMasStore(),
-            STAGES,
         };
     },
     computed: {
@@ -37,12 +30,8 @@ export default {
         },
     },
     methods: {
-        async openStage(stage) {
-            if (stage.subsection == null) return;
-            this.$stateStore.selectWorkflow('design');
-            this.$stateStore.selectTool('magneticBuilder');
-            this.$stateStore.setCurrentToolSubsection(stage.subsection);
-            await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
+        async startFromRequirements() {
+            await this.$router.push({ name: 'SpecifyStage', query: { view: 'requirements' } });
         },
     },
 }
@@ -51,22 +40,7 @@ export default {
 <template>
     <div class="bench-page">
         <Header />
-        <nav class="bench-stages" aria-label="Design stages" data-cy="BuildBench-stages">
-            <template v-for="(stage, index) in STAGES" :key="stage.key">
-                <button
-                    type="button"
-                    class="bench-stage"
-                    :class="{ 'bench-stage-on': stage.key === 'build' }"
-                    :aria-current="stage.key === 'build' ? 'step' : null"
-                    :title="stage.title"
-                    :data-cy="'BuildBench-stage-' + stage.key"
-                    @click="openStage(stage)"
-                >
-                    <span class="bench-stage-n">{{ index + 1 }}</span>{{ stage.label }}
-                </button>
-            </template>
-            <span class="bench-design" data-cy="BuildBench-design-name">{{ designOpen ? designName : '' }}</span>
-        </nav>
+        <DesignFlowStages current="build" :designName="designOpen ? designName : ''" />
 
         <main class="bench-main">
             <MagneticBuilder
@@ -87,7 +61,7 @@ export default {
                 <p>The bench works on the design open in this browser. Start one from a converter or from its requirements, then come back here.</p>
                 <div class="bench-empty-actions">
                     <router-link class="bench-empty-btn bench-empty-btn-main" to="/wizards_landing" data-cy="BuildBench-start-converter">Start from a converter</router-link>
-                    <button type="button" class="bench-empty-btn" data-cy="BuildBench-start-requirements" @click="openStage(STAGES[0])">Start from requirements</button>
+                    <button type="button" class="bench-empty-btn" data-cy="BuildBench-start-requirements" @click="startFromRequirements">Start from requirements</button>
                 </div>
             </div>
         </main>
@@ -107,56 +81,6 @@ export default {
     color: var(--p-white);
 }
 
-.bench-stages {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.35rem 1rem;
-    background: var(--p-dark);
-    border-bottom: 1px solid var(--p-gray-800);
-}
-.bench-stage {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font: inherit;
-    font-size: 1rem;
-    font-weight: 650;
-    color: var(--p-gray-500);
-    background: var(--p-light);
-    border: 0;
-    padding: 0.25rem 1.2rem 0.25rem 0.9rem;
-    cursor: pointer;
-    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%);
-}
-.bench-stage:first-of-type {
-    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
-}
-.bench-stage:hover {
-    color: var(--p-white);
-}
-.bench-stage-on {
-    background: var(--p-primary);
-    color: var(--p-dark);
-    cursor: default;
-}
-.bench-stage-on:hover {
-    color: var(--p-dark);
-}
-.bench-stage-n {
-    display: inline-grid;
-    place-items: center;
-    width: 1.1rem;
-    height: 1.1rem;
-    border-radius: 50%;
-    font-size: 0.7rem;
-    border: 1.5px solid currentColor;
-}
-.bench-design {
-    margin-left: auto;
-    color: var(--p-gray-500);
-    font-size: 0.85rem;
-}
 
 .bench-main {
     flex: 1;

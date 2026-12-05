@@ -1667,6 +1667,18 @@ export default {
 </template>
 
 <style>
+/* Wizard fields carry full names (design-flow P11: the short labels were cleaned in the move). A name longer than
+   the label column wraps to a second line instead of being cut to "Minimum freque...". */
+.wizard-container .dim-label,
+.wizard-container .dim-ro-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
 .wizard-container { max-width: 1800px; margin: 0 auto; }
 
 /* Header Styles */

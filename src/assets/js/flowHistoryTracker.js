@@ -26,6 +26,7 @@ const SUBSECTION_LABELS = Object.freeze({
 const ROUTE_LABELS = Object.freeze({
     '/': 'Home',
     '/build': 'Build',
+    '/specify': 'Specify',
     '/wizards': 'Specify: converter',
     '/wizards_landing': 'Specify: choose a converter',
     '/designs': 'My designs',

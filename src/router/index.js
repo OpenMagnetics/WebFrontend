@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isBench } from '../assets/js/designFlow.js'
+import { useStateStore } from '../stores/state'
 
 const routes = [
     {
@@ -39,6 +40,13 @@ const routes = [
         name: 'BuildBench',
         component: () => import('../views/BuildBench.vue'),
         beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
+    },
+    {
+        // The Specify stage of the design-flow redesign (P11), on the same switch as the bench.
+        path: '/specify',
+        name: 'SpecifyStage',
+        component: () => import('../views/SpecifyStage.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/wizards_landing' }),
     },
     {
         // Winding Studio dev harness (winding-studio feature branch): mounts
@@ -184,6 +192,17 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes,
+});
+
+// Design flow (P11): a converter wizard opened in Specify hands its design to the magnetic tool, as it does in
+// the classic app. In the flow, "Design Magnetic" (the tool opens on the builder) goes to the bench, and "Review
+// Specs" (the tool opens on the requirements) comes back to Specify's requirements.
+router.beforeEach((to, from) => {
+    if (!isBench() || to.name !== 'MagneticTool' || from.name !== 'SpecifyStage') return true;
+    const subsection = useStateStore().getCurrentToolState()?.subsection;
+    if (subsection === 'magneticBuilder') return { name: 'BuildBench' };
+    if (subsection === 'designRequirements' || subsection === 'operatingPoints') return { name: 'SpecifyStage', query: { view: 'requirements' } };
+    return true;
 });
 
 

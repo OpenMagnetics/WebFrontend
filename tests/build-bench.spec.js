@@ -313,8 +313,8 @@ test.describe('Build bench', () => {
         await expect(undo).toHaveAttribute('title', new RegExp(`${before + 3} turns`), { timeout: 30000 });
 
         // Another screen is a step too.
-        await page.locator('[data-cy="BuildBench-stage-specify"]').click();
-        await expect(page).toHaveURL(/\/magnetic_tool$/);
+        await page.locator('[data-cy="DesignFlow-stage-specify"]').click();
+        await expect(page).toHaveURL(/\/specify/);
         await expect(undo).toHaveAttribute('title', /Undo: Specify/);
 
         // Undo returns to the bench, with the change still there...

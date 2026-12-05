@@ -24,7 +24,8 @@ export default {
             this.eggMessage = flow === DesignFlow.Bench ? 'Build bench on' : 'Classic builder on';
             setTimeout(() => { this.eggMessage = ''; }, 3000);
             if (flow === DesignFlow.Bench) await this.$router.push(`${import.meta.env.BASE_URL}build`);
-            else if (this.$route.name === 'BuildBench') await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
+            // The flow's own pages exist only in the flow: leave them for the classic tool.
+            else if (['BuildBench', 'SpecifyStage'].includes(this.$route.name)) await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
         },
         resetConsent() {
             localStorage.removeItem(CONSENT_KEY);

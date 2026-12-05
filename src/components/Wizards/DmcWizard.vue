@@ -508,7 +508,7 @@ export default {
              (Kirchhoff design_dmc) sizes the excitation from lineFrequency +
              switchingFrequency only — a design-frequency field would be dead input. -->
         <Dimension
-          :name="'filterCapacitance'" :tooltip="tooltipsConverterWizards['filterCapacitance']" :replaceTitle="'Filter C'" unit="F"
+          :name="'filterCapacitance'" :tooltip="tooltipsConverterWizards['filterCapacitance']" :replaceTitle="'Filter capacitance'" unit="F"
           :dataTestLabel="dataTestLabel + '-FilterCapacitance'"
           :min="minimumMaximumScalePerParameter['capacitance']['min']"
           :max="minimumMaximumScalePerParameter['capacitance']['max']"
@@ -525,7 +525,7 @@ export default {
       <!-- "Help me with the design" -->
       <div v-else>
         <Dimension
-          :name="'filterCapacitance'" :tooltip="tooltipsConverterWizards['filterCapacitance']" :replaceTitle="'Filter C'" unit="F"
+          :name="'filterCapacitance'" :tooltip="tooltipsConverterWizards['filterCapacitance']" :replaceTitle="'Filter capacitance'" unit="F"
           :dataTestLabel="dataTestLabel + '-FilterCapacitance'"
           :min="minimumMaximumScalePerParameter['capacitance']['min']"
           :max="minimumMaximumScalePerParameter['capacitance']['max']"
@@ -581,7 +581,7 @@ export default {
 
       <!-- Ripple current (DM noise source amplitude for the EMI spectrum) -->
       <Dimension
-        :name="'ripplePeakToPeak'" :tooltip="tooltipsConverterWizards['ripplePeakToPeak']" :replaceTitle="'Ripple ΔIpp'" unit="A"
+        :name="'ripplePeakToPeak'" :tooltip="tooltipsConverterWizards['ripplePeakToPeak']" :replaceTitle="'Current ripple, peak to peak'" unit="A"
         :dataTestLabel="dataTestLabel + '-RipplePeakToPeak'"
         :min="1e-6" :max="1e3"
         v-model="localData"
@@ -601,7 +601,7 @@ export default {
     </template>
 
     <template #conditions>
-      <Dimension :name="'lineFrequency'" :tooltip="tooltipsConverterWizards['lineFrequency']" :replaceTitle="'Line Freq'" unit="Hz"
+      <Dimension :name="'lineFrequency'" :tooltip="tooltipsConverterWizards['lineFrequency']" :replaceTitle="'Line frequency'" unit="Hz"
         :dataTestLabel="dataTestLabel + '-LineFrequency'"
         :min="minimumMaximumScalePerParameter['frequency']['min']"
         :max="minimumMaximumScalePerParameter['frequency']['max']"
@@ -613,7 +613,7 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
-      <Dimension :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards['switchingFrequency']" :replaceTitle="'Switching Freq'" unit="Hz"
+      <Dimension :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards['switchingFrequency']" :replaceTitle="'Switching frequency'" unit="Hz"
         :dataTestLabel="dataTestLabel + '-SwitchingFrequency'"
         :min="minimumMaximumScalePerParameter['frequency']['min']"
         :max="minimumMaximumScalePerParameter['frequency']['max']"
@@ -625,7 +625,7 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
-      <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Temperature'" unit=" ºC"
+      <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Ambient temperature'" unit=" ºC"
         :dataTestLabel="dataTestLabel + '-AmbientTemperature'"
         :min="minimumMaximumScalePerParameter['temperature']['min']"
         :max="minimumMaximumScalePerParameter['temperature']['max']"
@@ -703,10 +703,10 @@ export default {
     </template>
 
       <template v-if="dmcDiagnostics" #diagnostics>
-      <DimensionReadOnly name="dmcInd" :tooltip="tooltipsConverterWizards['dmcInd']" :replaceTitle="'Computed L'" :value="dmcDiagnostics.computedInductance" unit="H" :numberDecimals="9" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcInd'" />
-      <DimensionReadOnly name="dmcFmin" :tooltip="tooltipsConverterWizards['dmcFmin']" :replaceTitle="'Min freq'" :value="dmcDiagnostics.computedMinFrequency" unit="Hz" :numberDecimals="0" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcFmin'" />
-      <DimensionReadOnly name="dmcFmax" :tooltip="tooltipsConverterWizards['dmcFmax']" :replaceTitle="'Max freq'" :value="dmcDiagnostics.computedMaxFrequency" unit="Hz" :numberDecimals="0" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcFmax'" />
-      <DimensionReadOnly name="dmcZmin" :tooltip="tooltipsConverterWizards['dmcZmin']" :replaceTitle="'Z at min freq'" :value="dmcDiagnostics.impedanceAtMinFrequency" unit="Ω" :numberDecimals="2" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcZmin'" />
+      <DimensionReadOnly name="dmcInd" :tooltip="tooltipsConverterWizards['dmcInd']" :replaceTitle="'Computed inductance'" :value="dmcDiagnostics.computedInductance" unit="H" :numberDecimals="9" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcInd'" />
+      <DimensionReadOnly name="dmcFmin" :tooltip="tooltipsConverterWizards['dmcFmin']" :replaceTitle="'Minimum frequency'" :value="dmcDiagnostics.computedMinFrequency" unit="Hz" :numberDecimals="0" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcFmin'" />
+      <DimensionReadOnly name="dmcFmax" :tooltip="tooltipsConverterWizards['dmcFmax']" :replaceTitle="'Maximum frequency'" :value="dmcDiagnostics.computedMaxFrequency" unit="Hz" :numberDecimals="0" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcFmax'" />
+      <DimensionReadOnly name="dmcZmin" :tooltip="tooltipsConverterWizards['dmcZmin']" :replaceTitle="'Impedance at the minimum frequency'" :value="dmcDiagnostics.impedanceAtMinFrequency" unit="Ω" :numberDecimals="2" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcZmin'" />
       <DimensionReadOnly name="dmcNwind" :tooltip="tooltipsConverterWizards['dmcNwind']" :replaceTitle="'Windings'" :value="dmcDiagnostics.numberWindings" :unit="null" :numberDecimals="0" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DmcNwind'" />
     </template>
   </ConverterWizardBase>
