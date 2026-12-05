@@ -1,8 +1,7 @@
 <script>
 /**
  * The design flow's stage bar (design-flow redesign): Specify, Explore, Build, Verify, Release, with the open
- * design's name. Each stage opens its own page; a stage not built yet opens today's screen of the magnetic tool
- * that does its job. Shared by every page of the flow.
+ * design's name. Each stage opens its own page. Shared by every page of the flow.
  */
 export const Stage = Object.freeze({
     Specify: 'specify',
@@ -31,14 +30,7 @@ export default {
     methods: {
         async open(stage) {
             if (stage.key === this.current) return;
-            if (stage.route != null) {
-                await this.$router.push(`${import.meta.env.BASE_URL}${stage.route.slice(1)}`);
-                return;
-            }
-            this.$stateStore.selectWorkflow('design');
-            this.$stateStore.selectTool('magneticBuilder');
-            this.$stateStore.setCurrentToolSubsection(stage.subsection);
-            await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
+            await this.$router.push(`${import.meta.env.BASE_URL}${stage.route.slice(1)}`);
         },
     },
 }
