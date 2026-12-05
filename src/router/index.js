@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isBench } from '../assets/js/designFlow.js'
 import { useStateStore } from '../stores/state'
+import { useLocalDesignsStore } from '../stores/localDesigns'
 
 const routes = [
     {
@@ -228,6 +229,13 @@ const router = createRouter({
 router.beforeEach((to, from) => {
     // A design loaded from a file or a kept design comes through the engine loader to the tool's builder step.
     if (!isBench() || to.name !== 'MagneticTool' || !['SpecifyStage', 'EngineLoader'].includes(from.name)) return true;
+    // A design reopened from Continue goes back to the stage it was left on.
+    const localDesigns = useLocalDesignsStore();
+    if (from.name === 'EngineLoader' && localDesigns.pendingStage != null) {
+        const stage = localDesigns.pendingStage;
+        localDesigns.pendingStage = null;
+        return stage;
+    }
     const subsection = useStateStore().getCurrentToolState()?.subsection;
     if (subsection === 'magneticBuilder') return { name: 'BuildBench' };
     if (subsection === 'designRequirements' || subsection === 'operatingPoints') return { name: 'SpecifyStage', query: { view: 'requirements' } };

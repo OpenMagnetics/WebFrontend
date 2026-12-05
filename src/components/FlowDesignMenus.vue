@@ -2,24 +2,13 @@
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '../stores/taskQueue'
 import { useLocalDesignsStore } from '../stores/localDesigns'
-import { loadMasIntoApp } from '../services/loadMasIntoApp'
+import { startFromConverter, startFromRequirements, startEmptyBench, startFromFile, continueDesign, whenSaved } from '../assets/js/designStarts.js'
 
 /**
  * The design flow's New and Continue menus in the header (design-flow plan 1, P15). New starts a design one of the
  * ways Specify offers, or on an empty bench; the design open now stays kept and is the first line of Continue.
  * Continue lists the designs kept in this browser (src/stores/localDesigns.js), the last one first.
  */
-const STAGE_ROUTES = Object.freeze({ Specify: { name: 'SpecifyStage', query: { view: 'requirements' } }, Explore: { name: 'ExploreStage' }, Verify: { name: 'VerifyStage' }, Release: { name: 'ReleaseStage' } });
-
-function whenSaved(time) {
-    const minutes = Math.round((Date.now() - time) / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes} min ago`;
-    const hours = Math.round(minutes / 60);
-    if (hours < 24) return `${hours} h ago`;
-    return new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-}
-
 export default {
     props: {
         dataTestLabel: { type: String, required: true },
@@ -42,54 +31,26 @@ export default {
         toggle(menu) {
             this.open = this.open === menu ? null : menu;
         },
-        /** A new, empty design of an application ('Power' or 'CommonModeChoke'), kept apart from the one open now. */
-        newDesign(application) {
-            this.localDesigns.startNew();
-            this.masStore.resetMas('power');
-            this.$stateStore.resetMagneticTool();
-            this.$stateStore.selectWorkflow('design');
-            this.$stateStore.selectTool('agnosticTool');
-            this.$stateStore.selectApplication(this.$stateStore.SupportedApplications[application]);
-            this.$stateStore.designLoaded();
+        ctx() {
+            return {
+                router: this.$router, stateStore: this.$stateStore, userStore: this.$userStore,
+                masStore: this.masStore, taskQueueStore: this.taskQueueStore, localDesigns: this.localDesigns,
+            };
         },
-        async fromConverter() {
-            this.open = null;
-            this.localDesigns.startNew();
-            this.$stateStore.resetMagneticTool();
-            await this.$router.push({ name: 'SpecifyStage', query: { view: 'converter' } });
-        },
-        async fromRequirements(application) {
-            this.open = null;
-            this.newDesign(application);
-            await this.$router.push({ name: 'SpecifyStage', query: { view: 'requirements' } });
-        },
-        async emptyBench() {
-            this.open = null;
-            this.newDesign('Power');
-            await this.$router.push({ name: 'BuildBench' });
-        },
-        async fromFile() {
-            this.open = null;
-            await this.$router.push({ name: 'SpecifyStage', query: { view: 'file' } });
-        },
-        async continueWith(design) {
+        async run(action) {
             this.open = null;
             this.error = null;
             try {
-                const kept = this.localDesigns.open(design.id);
-                await loadMasIntoApp(JSON.parse(JSON.stringify(kept.mas)), {
-                    masStore: this.masStore,
-                    stateStore: this.$stateStore,
-                    userStore: this.$userStore,
-                    taskQueueStore: this.taskQueueStore,
-                    router: this.$router,
-                    route: this.$router.currentRoute.value,
-                });
-                if (kept.stage in STAGE_ROUTES) await this.$router.push(STAGE_ROUTES[kept.stage]);
+                await action(this.ctx());
             } catch (error) {
-                this.error = `Could not open "${design.name}": ${error?.message ?? String(error)}`;
+                this.error = error?.message ?? String(error);
             }
         },
+        fromConverter() { return this.run(startFromConverter); },
+        fromRequirements(application) { return this.run((ctx) => startFromRequirements(ctx, application)); },
+        emptyBench() { return this.run(startEmptyBench); },
+        fromFile() { return this.run(startFromFile); },
+        continueWith(design) { return this.run((ctx) => continueDesign(ctx, design.id)); },
     },
 }
 </script>

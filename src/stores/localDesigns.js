@@ -31,6 +31,8 @@ export const useLocalDesignsStore = defineStore('localDesigns', () => {
     // The design open now; null until it is first saved (a new design gets its id then).
     const currentId = ref(initial.currentId);
     const saveError = ref(null);
+    // Where a design reopened from Continue goes once the engine loader hands it over (a route location), or null.
+    const pendingStage = ref(null);
 
     function write(list, id) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ designs: list, currentId: id }));
@@ -84,5 +86,5 @@ export const useLocalDesignsStore = defineStore('localDesigns', () => {
         write(designs.value, currentId.value);
     }
 
-    return { designs, currentId, saveError, startNew, saveCurrent, open, forget };
+    return { designs, currentId, saveError, pendingStage, startNew, saveCurrent, open, forget };
 });

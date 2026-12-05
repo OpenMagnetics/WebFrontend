@@ -76,6 +76,13 @@ export default {
             return this.masStore.mas?.inputs?.designRequirements?.topology != null;
         },
     },
+    created() {
+        // A converter chosen before arriving (the home's examples, New > From a converter > a topology).
+        if (this.$route.query.wizard != null) {
+            if (!(this.$route.query.wizard in this.$stateStore.Wizards)) throw new Error(`Unknown converter wizard '${this.$route.query.wizard}'`);
+            this.pickedHere = true;
+        }
+    },
     methods: {
         async chooseWay(key) {
             await this.$router.replace({ query: { ...this.$route.query, view: key } });
