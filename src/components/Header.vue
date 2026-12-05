@@ -373,6 +373,7 @@ export default {
                     <!-- The design flow's New and Continue (design-flow P15) take the place of New Magnetic and Continue design. -->
                     <li v-if="designFlow === DesignFlow.Bench" class="nav-item d-flex align-items-center mx-1" data-cy="Header-flow-design-menus">
                         <FlowDesignMenus dataTestLabel="Header" />
+                        <router-link class="nav-link px-2" to="/library" data-cy="Header-library-link"><i class="mr-1 pi pi-book"></i>Library</router-link>
                     </li>
                     <li v-if="designFlow !== DesignFlow.Bench" class="nav-item dropdown" @click.stop>
                         <a

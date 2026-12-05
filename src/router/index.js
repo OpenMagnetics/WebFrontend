@@ -49,6 +49,13 @@ const routes = [
         beforeEnter: () => (isBench() ? true : { path: '/wizards_landing' }),
     },
     {
+        // The Library of the design-flow redesign (P15): shapes, materials, wires and catalogue parts.
+        path: '/library',
+        name: 'LibraryPage',
+        component: () => import('../views/LibraryPage.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/catalog' }),
+    },
+    {
         // The Release stage of the design-flow redesign (P14): every download in one place.
         path: '/release',
         name: 'ReleaseStage',
