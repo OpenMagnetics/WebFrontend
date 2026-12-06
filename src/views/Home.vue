@@ -1,7 +1,9 @@
 <script setup>
 import Header from '../components/Header.vue'
 import Footer from '../components/Footer.vue'
-import FlowHome from '../components/FlowHome.vue'
+import { defineAsyncComponent } from 'vue'
+// The flow's home loads only when the flow is on: the classic home does not pay for it (gate p14to16, H3).
+const FlowHome = defineAsyncComponent(() => import('../components/FlowHome.vue'))
 import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
 
 </script>

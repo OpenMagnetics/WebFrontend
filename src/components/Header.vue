@@ -12,7 +12,8 @@ import { startTourForContext } from '../tours'
 import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
 import FlowHistoryControls from './FlowHistoryControls.vue'
 import FlowDesignMenus from './FlowDesignMenus.vue'
-import MagneticBuilderSettings from './Toolbox/Settings/MagneticBuilderSettings.vue'
+// Opened only in the design flow: loaded when first shown, not with every page's header.
+const MagneticBuilderSettings = defineAsyncComponent(() => import('./Toolbox/Settings/MagneticBuilderSettings.vue'))
 const baseUrl = import.meta.env.BASE_URL
 import '../assets/scss/custom.scss'
 </script>
