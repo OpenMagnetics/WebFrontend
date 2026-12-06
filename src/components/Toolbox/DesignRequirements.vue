@@ -140,16 +140,6 @@ export default {
         },
 
     },
-    created () {
-        for (var i = 0; i < this.masStore.mas.inputs.designRequirements.turnsRatios[i] + 1; i++) {
-            if (i < this.masStore.mas.magnetic.coil.functionalDescription.length) {
-                newElementsCoil.push(this.masStore.mas.magnetic.coil.functionalDescription[i]);
-            }
-            else {
-                newElementsCoil.push({'name': toTitleCase(isolationSideOrdered[i])});
-            }
-        }
-    },
     mounted () {
         this.masStore.$subscribe((mutation, state) => {
             this.emitCanContinue(state);
@@ -255,7 +245,16 @@ export default {
                         newElementsCoil.push(this.masStore.mas.magnetic.coil.functionalDescription[i]);
                     }
                     else {
-                        newElementsCoil.push({'name': toTitleCase(isolationSideOrdered[i])});
+                        // A complete winding with no wire chosen yet (wire: ""), as the
+                        // first winding of a new design starts. A bare {name} is not a MAS
+                        // winding; it only worked where checkAndFixMas repaired it later.
+                        newElementsCoil.push({
+                            name: toTitleCase(isolationSideOrdered[i]),
+                            numberTurns: 1,
+                            numberParallels: 1,
+                            isolationSide: isolationSideOrdered[i].toLowerCase(),
+                            wire: "",
+                        });
                     }
                 }
                 for (var operationPointIndex = 0; operationPointIndex < this.masStore.mas.inputs.operatingPoints.length; operationPointIndex++) {
