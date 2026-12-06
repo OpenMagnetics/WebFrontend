@@ -5,6 +5,7 @@ import DesignFlowStages from '../components/DesignFlowStages.vue'
 import ResultsStrip from '/MagneticBuilder/src/components/MagneticBuilder/layouts/ResultsStrip.vue'
 import SpecSheet from '/MagneticBuilder/src/components/MagneticBuilder/layouts/SpecSheet.vue'
 import CoilInfo from '/MagneticBuilder/src/components/MagneticBuilder/Coil/CoilInfo.vue'
+import ManufacturabilityReport from '../components/ManufacturabilityReport.vue'
 </script>
 
 <script>
@@ -15,7 +16,8 @@ import { useTaskQueueStore } from '/MagneticBuilder/src/stores/taskQueue'
  * The Verify stage of the design flow (design-flow plan 1, P13): the design checked whole. The results strip on top,
  * then the spec sheet open in full: every requirement judged by MKF's check_requirement and every finding of MKF's
  * analyze_results with its message, each with a "Go to" that opens its part on the bench. The simulation is the
- * builder's own (Coil Info, kept out of sight here as on the bench), so Verify shows the design as it is now.
+ * builder's own (Coil Info, kept out of sight here as on the bench), so Verify shows the design as it is now. Under
+ * the sheet, MKF's manufacturability report (rules R1..R22).
  */
 export default {
     data() {
@@ -68,6 +70,7 @@ export default {
                     dataTestLabel="Verify"
                     @goTo="goTo"
                 />
+                <ManufacturabilityReport :mas="masStore.mas" dataTestLabel="Verify-Manufacturability" />
                 <!-- The builder's simulation of this design, as on the bench; its panel is not shown here. -->
                 <div v-show="false">
                     <CoilInfo
