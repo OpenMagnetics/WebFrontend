@@ -43,8 +43,8 @@ export default {
         },
     },
     methods: {
-        async goTo(part) {
-            this.taskQueueStore.benchPartRequested(part);
+        async goTo(part, view) {
+            this.taskQueueStore.benchPartRequested(part, view);
             await this.$router.push({ name: 'BuildBench' });
         },
     },

@@ -11,11 +11,17 @@
  *           an href to javascript:, a <script>, and a colour animated to a url().
  * VER-3: Verify's "Can it be made" shows MKF's manufacturability report of the design: the same counts, every rule
  *        that applies in its row with MKF's status, failures first.
+ * BENCH-14: a design whose copper does not fit (PQ 65, stacked sections, real winding: MKF test design abt1533): the
+ *        dock's fit problems are MKF's own (calculate_fit_problems), one line each; and a request for the arrangement
+ *        with the fit view (what a fit finding's "Go to" sends, from the sheet or from Verify) opens them on the
+ *        geometry. (MKF's analyze_results does not raise TURNS_OUTSIDE_WINDOW for this design: it judges the stored
+ *        coil, the drawing the display wind; filed for MKF, so the sheet's own row cannot start this test.)
  */
 import { test, expect } from './_coverage.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
 import { adviseAllWiresAndWait } from './utils/builder-helpers.js';
 import { switchDesignFlow } from './utils/designFlow.js';
+import fs from 'node:fs';
 
 const MB = 'BuildBench-MagneticBuilder';
 const masOf = `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas`;
@@ -112,5 +118,41 @@ test.describe('Physics views and manufacturability', () => {
         const order = ['FAIL', 'WARNING', 'INFORMATIONAL', 'PASS', 'NOT_EVALUATED'];
         const ranks = shown.map(([, status]) => order.indexOf(status));
         expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    });
+
+    test('BENCH-14: a finding about copper that does not fit opens the fit problems, MKF\'s own', async ({ page }) => {
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        // The design is unfit with real winding on, as MKF's own test sets it up.
+        await page.evaluate(`document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('settings').magneticBuilderSettings.useRealWindingGeometry = true`);
+        await page.locator('[data-cy="Header-New"]').click();
+        await page.locator('[data-cy="Header-New-file"]').click();
+        await page.locator('[data-cy="Specify-file-input"]').setInputFiles({
+            name: 'pq65_unfit.json', mimeType: 'application/json',
+            buffer: fs.readFileSync(new URL('./fixtures/pq65_stacked_sections_real_winding_unfit.json', import.meta.url)),
+        });
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+
+        // What a fit finding's "Go to" sends (SpecSheet emits the part and its view; Verify stores the same request).
+        await page.evaluate(`document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('magneticBuilderTaskQueue').benchPartRequested('arrangement', 'fitProblems')`);
+        await page.locator('[data-cy="DesignFlow-stage-verify"]').click();
+        await expect(page).toHaveURL(/\/verify$/);
+        await page.locator('[data-cy="DesignFlow-stage-build"]').click();
+        await expect(page).toHaveURL(/\/build$/);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Dock-fit"]`)).toBeVisible({ timeout: 60000 });
+
+        const summary = page.locator(`[data-cy="${MB}-Bench-Fit-summary"]`);
+        await expect(summary).toBeVisible({ timeout: 120000 });
+        const engine = await page.evaluate(async (masExpression) => {
+            const { waitForMkf } = await import('/WebSharedComponents/assets/js/mkfRuntime.js');
+            const mkf = await waitForMkf();
+            return JSON.parse(await mkf.calculate_fit_problems(JSON.stringify(eval(masExpression).magnetic)));
+        }, masOf);
+        expect(engine.turnsOutsideWindow.length).toBeGreaterThan(0);
+        await expect(summary).toHaveAttribute('data-count', String(engine.copperOverlaps.length + engine.turnsOutsideWindow.length));
+        await expect(summary).toHaveAttribute('data-fits', String(engine.windingFits));
+        await expect(page.locator(`[data-cy^="${MB}-Bench-Fit-outside-"]`)).toHaveCount(engine.turnsOutsideWindow.length);
+        await expect(page.locator(`[data-cy="${MB}-Bench-View-summary"]`)).toHaveText('Section, Geometry');
     });
 });
