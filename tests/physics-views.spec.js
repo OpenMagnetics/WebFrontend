@@ -16,6 +16,8 @@
  *        with the fit view (what a fit finding's "Go to" sends, from the sheet or from Verify) opens them on the
  *        geometry. (MKF's analyze_results does not raise TURNS_OUTSIDE_WINDOW for this design: it judges the stored
  *        coil, the drawing the display wind; filed for MKF, so the sheet's own row cannot start this test.)
+ * BENCH-15: the bench draws the whole cross-section (MKF painterWholeSection, P8): every turn also at the far side of
+ *        the core, while the classic builder keeps its half section.
  */
 import { test, expect } from './_coverage.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
@@ -154,5 +156,28 @@ test.describe('Physics views and manufacturability', () => {
         await expect(summary).toHaveAttribute('data-fits', String(engine.windingFits));
         await expect(page.locator(`[data-cy^="${MB}-Bench-Fit-outside-"]`)).toHaveCount(engine.turnsOutsideWindow.length);
         await expect(page.locator(`[data-cy="${MB}-Bench-View-summary"]`)).toHaveText('Section, Geometry');
+    });
+
+    test('BENCH-15: the bench draws the whole section, the classic builder the half', async ({ page }) => {
+        await openWizard(page, 'Buck-link');
+        await runAnalytical(page);
+        await goToMagneticBuilder(page);
+        await runCoreAdviser(page);
+        await adviseAllWiresAndWait(page);
+        const farSide = (root) => root.evaluate((el) => [...el.querySelectorAll('svg title')].filter((t) => /\(far side\)/.test(t.textContent)).length);
+        // The classic builder's drawing (every 2D drawing's plot area carries this data-cy).
+        const classic = page.locator('[data-cy="MagneticAdvise-core-field-plot-image"]').first();
+        await expect(classic.locator('svg title').first()).toBeAttached({ timeout: 60000 });
+        expect(await farSide(classic), 'the classic drawing is a half section').toBe(0);
+
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        const drawing = page.locator(`[data-cy="${MB}-Bench-drawing-basic"]`);
+        await expect(drawing.locator('svg').first()).toBeVisible({ timeout: 60000 });
+        // Every turn of the coil is drawn at the far side too (MKF names it '<turn> (far side)').
+        const turns = await page.evaluate(`${masOf}.magnetic.coil.turnsDescription.map((t) => t.name)`);
+        const farSideNames = () => drawing.evaluate((el) => [...new Set([...el.querySelectorAll('svg title')]
+            .map((t) => t.textContent.match(/^(.*) \(far side\)$/)?.[1]).filter(Boolean))].sort());
+        await expect.poll(farSideNames, { timeout: 60000 }).toEqual([...turns].sort());
     });
 });
