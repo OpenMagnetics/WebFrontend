@@ -1,6 +1,6 @@
 <script setup>
 import { useMasStore } from '../../stores/mas'
-import { useHistoryStore } from '../../stores/history'
+import { useHistoryStore } from '/MagneticBuilder/src/stores/history'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 import { deepCopy, download, pruneNulls } from 'WebSharedComponents/assets/js/utils.js'
 import { WiringTechnology } from 'WebSharedComponents/assets/ts/MAS.ts'
@@ -255,15 +255,17 @@ export default {
             const newMas = this.historyStore.back();
             this.masStore.mas = newMas;
             this.historyStore.historyPointerUpdated();
-            this.historyStore.blockAdditions();
-            setTimeout(() => {this.historyStore.unblockAdditions();}, 2000);
+            // A timed block: the builder's settle recorder lifts an indefinite one as soon as
+            // the design is quiet, and recording the restored state would cut the redo stack.
+            this.historyStore.blockAdditions(2000);
         },
         redo() {
             const newMas = this.historyStore.forward();
             this.masStore.mas = newMas;
             this.historyStore.historyPointerUpdated();
-            this.historyStore.blockAdditions();
-            setTimeout(() => {this.historyStore.unblockAdditions();}, 2000);
+            // A timed block: the builder's settle recorder lifts an indefinite one as soon as
+            // the design is quiet, and recording the restored state would cut the redo stack.
+            this.historyStore.blockAdditions(2000);
         },
         toggleDropdown(key) {
             this.openDropdown = this.openDropdown === key ? null : key;

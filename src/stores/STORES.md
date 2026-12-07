@@ -50,7 +50,7 @@ Used only by the package that owns them. Safe to refactor freely.
 | `taskQueue` | WebFrontend + MagneticBuilder (local to each) | WASM + HTTP call wrappers; doubles as an event bus via Pinia `$onAction` |
 | `modelSettings` | WebFrontend | Physics-model choices (loss models, thermal, etc.) |
 | `magneticBuilderSettings` | WebFrontend | UI toggles specific to the embedded builder |
-| `history` | Both | Undo/redo MAS history |
+| `history` | MagneticBuilder | Undo/redo MAS history. One definition (`/MagneticBuilder/src/stores/history`); `Header.vue` and `Toolbox/ControlPanel.vue` import that one. A second `defineStore("history")` would shadow it for whichever component runs first |
 | `adviseCache` | Both | Latest magnetic/core adviser results |
 | `dataCache` | MagneticBuilder | Timestamped wire-data cache |
 | `catalog` | MagneticBuilder | Catalog tool filters + advises |
