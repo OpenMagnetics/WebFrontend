@@ -1276,6 +1276,56 @@ test.describe('Winding Studio P0', () => {
     await ss(page, 'ws16-window-contiguous');
   });
 
+  // ABT #2879: a toroid's winding order. The studio hid the window gear on toroids, so U/Z could not
+  // be chosen there; MKF now winds a STATED Z on a toroid with each ring's return on the top face, and
+  // an unstated order as U. The gear is offered on the round window, shows U when nothing is stated,
+  // and a chosen Z is stored on the window and re-wound by the engine.
+  test('WS-30 builder: a toroid offers U/Z in its window gear, U when unstated, and re-winds a chosen Z', async ({ page }) => {
+    test.setTimeout(240000);
+    await goToMagneticTool(page);
+    await injectMas(page, TOROIDAL_FIXTURE, { heal: false, mountFirst: true });
+    const studio = await openStudio(page);
+    await page.waitForFunction(() => {
+      const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+      if (pinia == null) return false;   // ABT #929: not mounted yet, poll again
+      const sections = pinia._s.get('mas').mas?.magnetic?.coil?.sectionsDescription ?? [];
+      return sections.filter((s) => s.type === 'conduction').length >= 2;
+    }, null, { timeout: 60000 });
+    const storedOrder = () => page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      return pinia._s.get('mas').mas.magnetic.coil.bobbin?.processedDescription?.windingWindows?.[0]?.windingOrder ?? null;
+    });
+    expect(await storedOrder(), 'the fixture states no winding order (premise)').toBeNull();
+
+    const gear = studio.locator('[data-cy$="-WindingStudio-window-gear-0"]');
+    await expect(gear, 'the toroid\'s window gear is offered').toBeVisible({ timeout: 15000 });
+    await gear.click();
+    const menu = studio.locator('[data-cy$="-WindingStudio-window-menu"]');
+    await expect(menu).toBeVisible({ timeout: 3000 });
+    const order = studio.locator('[data-cy$="-WindingStudio-window-winding-order"]');
+    await expect(order, 'an unstated order on a toroid is wound U, so the picker shows U').toHaveValue('U');
+
+    const beforeApply = await activityMark(page);
+    await order.selectOption('Z');
+    await studio.locator('[data-cy$="-WindingStudio-window-apply"]').click();
+    await expect(menu).not.toBeVisible({ timeout: 3000 });
+    await waitForActionSince(page, beforeApply, 'magneticBuilderTaskQueue.wind', { timeout: 60000 });
+    await waitForIdle(page, { since: beforeApply, label: 'the Z re-wind of the toroid', timeout: 90000 });
+    await expect.poll(storedOrder, { message: 'the chosen Z is stored on the round window', timeout: 30000 }).toBe('Z');
+    const layout = await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const window0 = pinia._s.get('mas').mas.magnetic.coil.bobbin.processedDescription.windingWindows[0];
+      return { orientation: window0.sectionsOrientation, alignment: window0.sectionsAlignment };
+    });
+    expect(layout, 'choosing the winding order leaves the toroid\'s sector layout as it was').toEqual({ orientation: 'contiguous', alignment: 'spread' });
+    const turns = await page.evaluate(() => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      return pinia._s.get('mas').mas.magnetic.coil.turnsDescription?.length ?? 0;
+    });
+    expect(turns, 'the toroid is re-wound with its turns').toBeGreaterThan(0);
+    await ss(page, 'ws30-toroid-winding-order-z');
+  });
+
   // A section margin is [topOrLeft, bottomOrRight]: top/bottom when the window's sections
   // overlap, left/right when they are contiguous. The gaps a drawn rectangle leaves to the
   // walls become margins ("auto margin"). They used to be derived only for overlapping
