@@ -4,12 +4,11 @@
  * Covers the /catalog table view and the /magnetic_viewer page reached from
  * clicking a catalog row.
  *
- * Environment caveat: /cmcs.ndjson is not served in the dev environment
- * (no public/*.ndjson fixture, Vite SPA fallback returns index.html). The
- * Catalog view therefore renders an empty "No data available" row. Tests
- * that depend on real rows (CAT4, all MV tests) detect this and skip
- * cleanly rather than fail. Populate public/cmcs.ndjson from MAS/data to
- * unlock full coverage.
+ * The common-mode choke catalogue is private (ABT #3492): the page fetches it
+ * from the backend route GET /catalog/cmcs, which answers signed-in users only.
+ * The _coverage.js fixture answers that route with a local private copy (as a
+ * signed-in user would get it), so CAT1-CAT4 and the MV tests see real rows.
+ * CAT5/CAT6 override the route to check the signed-out and failed states.
  */
 
 import { test, expect } from './_coverage.js';
@@ -73,7 +72,7 @@ test.describe('Catalog — table view', () => {
     await goToRoute(page, '/catalog');
     await pause(page, 2500, 'mechanical: settle');
     const rows = await realRowCount(page);
-    expect(rows, 'catalog must have rows — check _coverage.js NDJSON mock for /cmcs.ndjson').toBeGreaterThan(0);
+    expect(rows, 'catalog must have rows — check the _coverage.js mock for /catalog/cmcs').toBeGreaterThan(0);
     const viewBtn = page.locator('table tbody button').filter({ hasText: /^View$/ }).first();
     await viewBtn.waitFor({ timeout: 10000 });
     await viewBtn.click();
@@ -83,12 +82,54 @@ test.describe('Catalog — table view', () => {
   });
 });
 
+test.describe('Catalog — private catalogue access states', () => {
+  test.describe.configure({ timeout: 90000 });
+
+  test('CAT5: a signed-out visitor (401) sees the sign-in state, not an error or an empty table', async ({ page }) => {
+    await page.route('**/catalog/cmcs', (route) => {
+      const origin = route.request().headers()['origin'];
+      route.fulfill({
+        status: 401,
+        headers: origin ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' } : {},
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Not authenticated' }),
+      });
+    });
+    await goToRoute(page, '/catalog');
+    const signedOut = page.locator('[data-cy="Catalog-signed-out"]');
+    await expect(signedOut).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-cy="Catalog-sign-in-button"]')).toBeVisible();
+    await expect(page.locator('[data-cy="Catalog-error"]')).toHaveCount(0);
+    await expect(page.locator('table')).toHaveCount(0);
+    await page.locator('[data-cy="Catalog-sign-in-button"]').click();
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10000 });
+    await ss(page, 'CAT5-signed-out');
+  });
+
+  test('CAT6: a failed catalogue fetch shows its error', async ({ page }) => {
+    await page.route('**/catalog/cmcs', (route) => {
+      const origin = route.request().headers()['origin'];
+      route.fulfill({
+        status: 500,
+        headers: origin ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' } : {},
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'catalogue not configured (test)' }),
+      });
+    });
+    await goToRoute(page, '/catalog');
+    const error = page.locator('[data-cy="Catalog-error"]');
+    await expect(error).toBeVisible({ timeout: 15000 });
+    await expect(error).toContainText('catalogue not configured (test)');
+    await expect(page.locator('[data-cy="Catalog-signed-out"]')).toHaveCount(0);
+  });
+});
+
 // ── Magnetic Viewer ───────────────────────────────────────────────────────
 
 /**
  * Reach the viewer via the catalog. The only UI-surfaced path to
  * /magnetic_viewer is Catalog.vue::viewMagnetic(). The _coverage fixture
- * serves /cmcs.ndjson from MKF testData, so rows are always present.
+ * answers /catalog/cmcs from a private local copy, so rows are always present.
  */
 async function reachViewerViaCatalog(page) {
   await goToRoute(page, '/catalog');

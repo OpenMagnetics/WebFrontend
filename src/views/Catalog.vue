@@ -12,7 +12,6 @@ import Catalog from '../components/Toolbox/Catalog.vue'
 export default {
     data() {
         const catalogStore = useCatalogStore();
-        catalogStore.catalogUrl = "/cmcs.ndjson"
         catalogStore.catalogCoreMaterialDatabase = "/core_materials.ndjson"
         catalogStore.catalogCoreShapeDatabase = "/core_shapes.ndjson"
         catalogStore.catalogWireDatabase = "/wires.ndjson"
@@ -39,7 +38,6 @@ export default {
         <main role="main" class="main p-0 mx-0 mb-0">
             <Catalog
                 class="container content pt-2"
-                :catalogInput="catalogStore.catalogUrl"
                 :name="'Test Catalog'"
                 :dataTestLabel="'Catalog'"
             />

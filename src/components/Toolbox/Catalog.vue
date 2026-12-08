@@ -2,6 +2,9 @@
 import DataTable from 'datatables.net-vue3';
 import DataTablesCore from 'datatables.net';
 import { useMasStore } from '../../stores/mas'
+import { useAuthStore } from '../../stores/auth'
+import { fetchCmcCatalogLines, CatalogSignInRequired } from '../../services/cmcCatalog'
+import CatalogSignIn from './CatalogSignIn.vue'
 
 </script>
 
@@ -12,10 +15,6 @@ export default {
             type: String,
             required: true,
         },
-        catalogInput: {
-            type: [String, Object],
-            required: true,
-        },
         dataTestLabel: {
             type: String,
             default: '',
@@ -23,20 +22,21 @@ export default {
     },
     data() {
         const masStore = useMasStore();
+        const authStore = useAuthStore();
         DataTable.use(DataTablesCore);
         const catalogColumns = [
           { data: 'reference' },
           { data: 'core' },
         ];
 
-        const catalogData = []
-
-        const loadingCatalog = false
         return {
             masStore,
+            authStore,
             catalogColumns,
-            catalogData,
-            loadingCatalog,
+            catalogData: [],
+            // 'loading' | 'ready' | 'signedOut' | 'error'
+            catalogState: 'loading',
+            catalogError: '',
         }
     },
     computed: {
@@ -44,29 +44,47 @@ export default {
             return screen.height / 2;
         }
     },
-    watch: { 
+    watch: {
+        // Signing in from this page (or the header) loads the catalogue.
+        'authStore.isLoggedIn'(loggedIn) {
+            if (loggedIn && this.catalogState === 'signedOut') {
+                this.loadCatalog();
+            }
+        },
     },
     mounted () {
-
-        if (this.catalogInput != null) {
-            fetch(this.catalogInput)
-            .then((data) => data.text())
-            .then((data) => {
-                data.split("\n").forEach((magneticString) => {
-                    const magnetic = JSON.parse(magneticString)
-                    this.catalogData.push({
+        this.loadCatalog();
+    },
+    methods: {
+        async loadCatalog() {
+            this.catalogState = 'loading';
+            this.catalogError = '';
+            try {
+                const lines = await fetchCmcCatalogLines();
+                this.catalogData = lines.map((line, index) => {
+                    let magnetic;
+                    try {
+                        magnetic = JSON.parse(line);
+                    } catch (parseError) {
+                        throw new Error(`Catalogue line ${index + 1} is not valid JSON: ${parseError.message}`);
+                    }
+                    return {
                         reference: magnetic.manufacturerInfo.reference,
                         core: magnetic.core.name,
                         magnetic: magnetic,
-                    })
-                })
-            })
-            .catch((error) => {
-                console.error('Failed to fetch catalog input:', error);
-            })
-        }
-    },
-    methods: {
+                    };
+                });
+                this.catalogState = 'ready';
+            } catch (error) {
+                if (error instanceof CatalogSignInRequired) {
+                    this.catalogState = 'signedOut';
+                    return;
+                }
+                console.error('Failed to load the common-mode choke catalogue:', error);
+                this.catalogError = error?.message ?? String(error);
+                this.catalogState = 'error';
+            }
+        },
         async viewMagnetic(row) {
             this.masStore.mas.magnetic = row.magnetic;
             this.$stateStore.selectWorkflow("magneticViewer");
@@ -85,8 +103,14 @@ export default {
         <div class="row pb-5 my-5 text-left align-items-start text-white">
             <div class="col-offset-1 col-10 row">
                 <h3>Catalog</h3>
+                <p v-if="catalogState === 'loading'" :data-cy="dataTestLabel + '-loading'" class="text-color-secondary">Loading the catalogue…</p>
+                <CatalogSignIn v-else-if="catalogState === 'signedOut'" :dataTestLabel="dataTestLabel" action="see"/>
+                <div v-else-if="catalogState === 'error'" :data-cy="dataTestLabel + '-error'" class="alert alert-warning">
+                    {{ catalogError }}
+                    <button type="button" class="p-button p-button-outlined p-button-sm ml-2" @click="loadCatalog">Retry</button>
+                </div>
                 <DataTable
-                    v-if="!loadingCatalog"
+                    v-else
                     class="table text-white bg-light"
                     :columns="catalogColumns"
                     :data="catalogData"

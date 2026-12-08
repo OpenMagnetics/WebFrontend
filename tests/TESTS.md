@@ -27,7 +27,7 @@ to gate CI.
 ```
 tests/
   _coverage.js            Playwright fixture wrapper (cookie pre-accept,
-                          /cmcs.ndjson + /process_latex mocks, warm fixture)
+                          /catalog/cmcs + /process_latex mocks, warm fixture)
   _baseline.md            snapshot of suite state before each refactor wave
   _scratch/               capture/debug specs excluded from every project
                           (testIgnore'd in playwright.config.js)

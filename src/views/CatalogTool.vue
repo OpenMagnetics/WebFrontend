@@ -42,7 +42,6 @@ export default {
 
         const currentStoryline = catalogAdviserStoryline;
         const catalogStore = useCatalogStore();
-        catalogStore.catalogUrl = "/cmcs.ndjson"
 
         if (!this.$stateStore.isAnyDesignLoaded()) {
             this.$stateStore.designLoaded();

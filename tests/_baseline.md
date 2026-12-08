@@ -55,7 +55,7 @@ Notable hotspots:
 | File | Issue |
 |---|---|
 | `tests/utils.js` (now shim) | `SS_DIR` defaulted to `/home/alf/OpenMagnetics/MKF/build` — fixed in Phase 1 (now `os.tmpdir()`) |
-| `tests/_coverage.js` | Hardcoded absolute paths to `cmcs.ndjson` etc. — Phase 1 follow-up |
+| `tests/_coverage.js` | Hardcoded absolute paths to the private CMC catalogue copy and MAS NDJSON files — Phase 1 follow-up |
 | Orphan repros | 9 files hardcode `localhost:5174` — to be deleted in Phase 7 |
 
 ## Concurrency
