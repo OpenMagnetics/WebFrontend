@@ -77,10 +77,19 @@ export async function designFingerprint(page) {
  *
  * Text clipped inside its own control is deliberately NOT measured: the info
  * grids ellipsise their labels on purpose and carry the full name in a tooltip.
+ *
+ * Options (all optional; without them it measures the classic builder's cards):
+ *   cards       the CSS selector of the cards to measure (the Build bench passes
+ *               its own regions, BENCH_REGIONS)
+ *   scrollable  true: a child of an element that scrolls in that direction
+ *               (overflow auto/scroll) is measured against that element's
+ *               visible box, not the card's, since what is past its edge is
+ *               scrolled to, not drawn outside. The bench's columns scroll.
  */
-export const auditGeometry = () => {
-    const CARD = '.panel-frame, .core-config-panel, .wire-config-panel, .coil-config-panel,'
-        + ' .coreinfo-panel, .wireinfo-panel, .coilinfo-panel, .graph-panel';
+export const auditGeometry = (options = {}) => {
+    const CARD = options.cards ?? ('.panel-frame, .core-config-panel, .wire-config-panel, .coil-config-panel,'
+        + ' .coreinfo-panel, .wireinfo-panel, .coilinfo-panel, .graph-panel');
+    const scrollable = options.scrollable === true;
     const round = (value) => Math.round(value);
     const visible = (element) => {
         const box = element.getBoundingClientRect();
@@ -100,9 +109,14 @@ export const auditGeometry = () => {
 
     const cards = [...document.querySelectorAll(CARD)].filter(visible);
 
+    // Without the option nothing scrolls, so every child is measured on both axes, as before.
+    const scrolls = (element, overflow) => scrollable && ['auto', 'scroll'].includes(getComputedStyle(element)[overflow]);
+
     for (const card of cards) {
         const cardBox = card.getBoundingClientRect();
-        const walk = (element) => {
+        // freeX / freeY: inside an element that scrolls on that axis, where a child past the card's edge is
+        // scrolled to, not drawn outside.
+        const walk = (element, freeX, freeY) => {
             for (const child of element.children) {
                 if (!visible(child)) continue;
                 const style = getComputedStyle(child);
@@ -117,13 +131,14 @@ export const auditGeometry = () => {
                     left: round(cardBox.left - box.left),
                     top: round(cardBox.top - box.top),
                 };
-                if (Math.max(over.right, over.bottom, over.left, over.top) > 2) {
+                const measured = [...(freeX ? [] : [over.right, over.left]), ...(freeY ? [] : [over.bottom, over.top])];
+                if (measured.length > 0 && Math.max(...measured) > 2) {
                     findings.escaping.push({ card: name(card), child: name(child), over });
                 }
-                walk(child);
+                walk(child, freeX || scrolls(child, 'overflowX'), freeY || scrolls(child, 'overflowY'));
             }
         };
-        walk(card);
+        walk(card, scrolls(card, 'overflowX'), scrolls(card, 'overflowY'));
     }
 
     const outer = cards.filter((card) => !cards.some((other) => other !== card && other.contains(card)));
@@ -157,3 +172,12 @@ export const auditGeometry = () => {
 
     return findings;
 };
+
+/**
+ * The Build bench's regions, for auditGeometry (P17, the audit that replaces mb-layouts' when the five classic
+ * layouts retire): the three columns (structure, the middle with canvas, strip and dock, the spec sheet), the
+ * parts of the middle, the structure's open editor, and the classic panels the bench mounts inside them.
+ */
+export const BENCH_REGIONS = '.bench-structure, .bench-mid, .sheet, .bench-canvas-bar, .bench-canvas, .rstrip,'
+    + ' .bench-dock, .bench-editor, .panel-frame, .core-config-panel, .wire-config-panel, .coil-config-panel,'
+    + ' .coreinfo-panel, .wireinfo-panel, .coilinfo-panel, .graph-panel';

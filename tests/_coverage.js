@@ -155,7 +155,10 @@ export async function installVueComponentFinder(context) {
         }
         return null;
       };
-      const root = document.querySelector('#app')?.__vue_app__?._instance;
+      // A production build does not set app._instance (Vue keeps it for devtools only); the mount element's
+      // _vnode is set in every build.
+      const container = document.querySelector('#app');
+      const root = container?.__vue_app__?._instance ?? container?._vnode?.component;
       if (!root) return null;
       if (test(root)) return root.proxy;
       return walk(root.subTree)?.proxy ?? null;

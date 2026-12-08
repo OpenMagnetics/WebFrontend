@@ -18,9 +18,13 @@
  * BENCH-9: focus aids (P7): a finished design opens with the structure folded and one line saying what is next; a
  *          missing core opens it on the core with one main button; finished parts are one line; Focus mode fades the
  *          parts not being worked on and stays on in this browser.
+ * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
+ *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
+ *          geometry view, moved to the bench).
  */
 import { test, expect } from './_coverage.js';
-import { switchDesignFlow } from './utils/designFlow.js';
+import { switchDesignFlow, openWizardInSpecify, designMagneticToBench, adviseOnBench } from './utils/designFlow.js';
+import { getWizard, collectConsoleErrors, expectNoConsoleErrors } from './utils/index.js';
 import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
 import { adviseAllWiresAndWait, numberInput, selectOptions, pickOption, pickFirstOption } from './utils/builder-helpers.js';
 
@@ -416,5 +420,45 @@ test.describe('Build bench', () => {
         await expect(strip).toHaveAttribute('data-outputs', 'stale');
         await simulate.click();
         await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+    });
+    test('BENCH-17: Look from 3D builds the solid of the design, and Section draws the section again', async ({ page }) => {
+        test.setTimeout(600000);
+        const errors = collectConsoleErrors(page);
+        await openWizardInSpecify(page, getWizard('buck'));
+        await runAnalytical(page);
+        await designMagneticToBench(page);
+        // The solid needs a wound coil: core and wires advised on the bench.
+        await adviseOnBench(page);
+        const section = page.locator(`[data-cy="${MB}-Bench-drawing-basic"] svg`).first();
+        await expect(section).toBeVisible({ timeout: 60000 });
+
+        await page.locator(`[data-cy="${MB}-Bench-View-button"]`).click();
+        await page.locator(`[data-cy="${MB}-Bench-look-solid"]`).click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-drawing-solid"]`)).toBeVisible();
+        await expect(page.locator(`[data-cy="${MB}-Bench-no-solid"]`)).toHaveCount(0);
+        await expect(page.locator(`[data-cy="${MB}-Bench-drawing-basic"]`)).toHaveCount(0);
+        await expect(page.locator(`[data-cy="${MB}-Bench-View-summary"]`)).toHaveText('3D model');
+        // The solid is built: the three.js scene under the bench's drawing holds meshes with vertices.
+        const solid = await page.waitForFunction((css) => {
+            const element = document.querySelector(css);
+            const view = element && window.__omFindComponent((instance) => instance.proxy?.$refs?.scene?.scene && instance.proxy.$el?.contains?.(element));
+            const scene = view?.$refs?.scene?.scene;
+            if (!scene || view.updating) return false;
+            let meshes = 0;
+            let vertices = 0;
+            scene.traverse((object) => {
+                if (object.isMesh && object.geometry?.attributes?.position) {
+                    meshes += 1;
+                    vertices += object.geometry.attributes.position.count;
+                }
+            });
+            return meshes > 0 ? { meshes, vertices } : false;
+        }, `[data-cy="${MB}-Bench-drawing-solid"] .magnetic-3d-visualizer-container`, { timeout: 120000 }).then((handle) => handle.jsonValue());
+        expect(solid.vertices, 'the solid carries geometry').toBeGreaterThan(0);
+
+        await page.locator(`[data-cy="${MB}-Bench-look-section"]`).click();
+        await expect(section).toBeVisible({ timeout: 60000 });
+        await expect(page.locator(`[data-cy="${MB}-Bench-drawing-solid"]`)).toHaveCount(0);
+        expectNoConsoleErrors(errors);
     });
 });
