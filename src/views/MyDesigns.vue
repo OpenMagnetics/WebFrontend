@@ -11,6 +11,7 @@ import OrgSelector from '../components/User/OrgSelector.vue'
 import { useOrgContextStore } from '../stores/orgContext'
 import { loadMasIntoApp } from '../services/loadMasIntoApp'
 import { download } from 'WebSharedComponents/assets/js/utils.js'
+import { apiErrorText } from '../services/apiErrorText'
 </script>
 
 <script>
@@ -69,7 +70,7 @@ export default {
                 const { data } = await api.get('/designs' + this.orgContextStore.orgQuery);
                 this.designs = data.designs;
             } catch (error) {
-                this.error = "Could not load your designs: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not load your designs: " + apiErrorText(error);
             }
         },
         defaultName() {
@@ -132,7 +133,7 @@ export default {
                 }
                 await this.refresh();
             } catch (error) {
-                this.error = "Could not save as a new design: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not save as a new design: " + apiErrorText(error);
             }
         },
         // Copy a saved design server-side. Fetches the FULL MAS (the list only
@@ -150,7 +151,7 @@ export default {
                     { name: this.uniqueCopyName(design.name), mas: masForSaving(data.mas) });
                 await this.refresh();
             } catch (error) {
-                this.error = "Could not duplicate: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not duplicate: " + apiErrorText(error);
             } finally {
                 this.busyId = null;
             }
@@ -182,7 +183,7 @@ export default {
                     }
                 }
                 else {
-                    this.error = "Could not save: " + (error.response?.data?.detail || error.message);
+                    this.error = "Could not save: " + apiErrorText(error);
                 }
             }
         },
@@ -202,7 +203,7 @@ export default {
                 });
             } catch (error) {
                 console.error(error);
-                this.error = "Could not open the design: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not open the design: " + apiErrorText(error);
             } finally {
                 this.busyId = null;
             }
@@ -222,7 +223,7 @@ export default {
                 }
                 window.prompt(copied ? "Share link (copied to clipboard):" : "Share link:", url);
             } catch (error) {
-                this.error = "Could not create the share link: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not create the share link: " + apiErrorText(error);
             } finally {
                 this.busyId = null;
             }
@@ -233,7 +234,7 @@ export default {
                 const { data } = await api.get(`/designs/${design.id}`);
                 download(JSON.stringify(data.mas, null, 4), `${design.name}.json`, "text/plain");
             } catch (error) {
-                this.error = "Could not download: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not download: " + apiErrorText(error);
             } finally {
                 this.busyId = null;
             }
@@ -250,7 +251,7 @@ export default {
                 }
                 await this.refresh();
             } catch (error) {
-                this.error = "Could not rename: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not rename: " + apiErrorText(error);
             }
         },
         async deleteDesign(design) {
@@ -264,7 +265,7 @@ export default {
                 }
                 await this.refresh();
             } catch (error) {
-                this.error = "Could not delete: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not delete: " + apiErrorText(error);
             }
         },
         formatDate(iso) {

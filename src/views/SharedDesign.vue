@@ -8,6 +8,7 @@ import { useCloudDesignStore } from '../stores/cloudDesign'
 import api from '../services/accountApi'
 import { loadMasIntoApp } from '../services/loadMasIntoApp'
 import { download } from 'WebSharedComponents/assets/js/utils.js'
+import { apiErrorText } from '../services/apiErrorText'
 </script>
 
 <script>
@@ -35,7 +36,7 @@ export default {
         } catch (error) {
             this.error = error.response?.status === 404
                 ? "This share link does not exist or was revoked by its owner."
-                : "Could not load the shared design: " + (error.response?.data?.detail || error.message);
+                : "Could not load the shared design: " + apiErrorText(error);
         } finally {
             this.loading = false;
         }
@@ -71,7 +72,7 @@ export default {
                 await api.post('/designs', { name: this.shared.name, mas: this.shared.mas });
                 this.info = `Saved to your designs as "${this.shared.name}".`;
             } catch (error) {
-                this.error = "Could not copy: " + (error.response?.data?.detail || error.message);
+                this.error = "Could not copy: " + apiErrorText(error);
             } finally {
                 this.busy = false;
             }

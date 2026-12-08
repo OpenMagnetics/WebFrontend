@@ -16,6 +16,7 @@ import FlowDesignMenus from './FlowDesignMenus.vue'
 const MagneticBuilderSettings = defineAsyncComponent(() => import('./Toolbox/Settings/MagneticBuilderSettings.vue'))
 const baseUrl = import.meta.env.BASE_URL
 import '../assets/scss/custom.scss'
+import { apiErrorText } from '../services/apiErrorText'
 </script>
 
 <script>
@@ -263,7 +264,7 @@ export default {
                 }
                 else {
                     console.error("Cloud save failed:", error);
-                    window.alert("Could not save to your account: " + (error.response?.data?.detail || error.message));
+                    window.alert("Could not save to your account: " + apiErrorText(error));
                 }
             } finally {
                 this.savingToCloud = false;
