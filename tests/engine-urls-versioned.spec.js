@@ -52,3 +52,32 @@ test('ENGINE-URL-1: the 3D, insulation and cross-referencer engines are fetched 
   const bare = seen.filter((u) => !new URL(u).searchParams.get('v'));
   expect(bare, 'engine files fetched without the cache token').toEqual([]);
 });
+
+// ENGINE-URL-2 (2026-12-08): every engine file the browser fetches is found. c8802859 gave the cross-referencers a
+// locateFile that put their .wasm next to the importing JS chunk; a production build emits it to /assets/wasm/, so
+// /assets/js/libCrossReferencers.wasm.wasm answered 404 and the cross-referencers (and the flow's Explore stage)
+// never started on openmagnetics.com. The dev server serves the file next to its script, so this only fails
+// against a production build (vite preview, or the live site with BASE_URL).
+test('ENGINE-URL-2: the 3D, insulation and cross-referencer engine files are found', async ({ page }) => {
+  test.setTimeout(300000);
+  const responses = [];
+  page.on('response', (response) => {
+    const url = response.url();
+    if (ENGINE_FILE.test(url) && /\.(wasm|data)(\?|$)/.test(url)) responses.push({ url, status: response.status() });
+  });
+
+  await page.goto('/insulation_adviser');
+  await expect.poll(() => responses.some((r) => engineOf(r.url) === 'libInsulationCoordinator'),
+    { message: 'the insulation adviser fetches its engine', timeout: 60000 }).toBe(true);
+
+  await page.goto('/core_cross_referencer');
+  await expect.poll(() => responses.some((r) => engineOf(r.url) === 'libCrossReferencers'),
+    { message: 'the core cross-referencer fetches its engine', timeout: 60000 }).toBe(true);
+
+  await goToBuilderWithCoil(page);
+  await expect.poll(() => responses.some((r) => engineOf(r.url) === 'mvbpp'),
+    { message: 'the Magnetic Builder fetches the 3D engine', timeout: 120000 }).toBe(true);
+
+  const missing = responses.filter((r) => r.status >= 400);
+  expect(missing, 'engine files the server did not find').toEqual([]);
+});
