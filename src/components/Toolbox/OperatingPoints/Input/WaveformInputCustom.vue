@@ -54,6 +54,18 @@ export default {
             result[WaveformLabel.RectangularDCM] = 'Rectangular DCM';
             return result;
         },
+        // The point editors are drawn for the first three points only, unless the user asks for all. A wizard's
+        // handed-off waveform can hold tens of thousands of points (a PFC or DMC line period), so the count is read
+        // once here, and only the shown points are iterated: testing every point against Object.keys(data) in the
+        // template was quadratic and froze the page (ABT #3281).
+        pointCount() {
+            const data = this.modelValue[this.signalDescriptor]?.waveform?.data;
+            return data == null ? 0 : Object.keys(data).length;
+        },
+        shownPointKeys() {
+            const shown = this.showAllPoints || this.pointCount <= 3 ? this.pointCount : 3;
+            return Array.from({ length: shown }, (_, index) => index);
+        },
         induceableSignal() {
             if (this.signalDescriptor == 'current') {
                 return true;
@@ -100,9 +112,9 @@ export default {
             @update="labelChanged"
         />
         <div v-if="modelValue[signalDescriptor] != null && modelValue[signalDescriptor].waveform != null && modelValue[signalDescriptor].waveform.data != null">
-            <template v-for="(value, key) in modelValue[signalDescriptor].waveform.data" :key="key">
+            <template v-for="key in shownPointKeys" :key="key">
                 <WaveformInputCustomPoint
-                    v-if="(!resettingPoints || addedOrRemovedIndex>=key) && (showAllPoints || key < 3 || Object.keys(modelValue[signalDescriptor].waveform.data).length <= 3)"
+                    v-if="!resettingPoints || addedOrRemovedIndex>=key"
                     :modelValue="modelValue[signalDescriptor].waveform"
                     :name="key"
                     :dataTestLabel="dataTestLabel + '-WaveformInputCustomPoint-' + key"
@@ -114,12 +126,12 @@ export default {
                     <div v-else-if="resettingPoints && addedOrRemovedIndex<key" style="height: 40px;"></div>
             </template>
             <button
-                v-if="Object.keys(modelValue[signalDescriptor].waveform.data).length > 3"
+                v-if="pointCount > 3"
                 class="wic-add-btn col-12 mt-1 py-0"
                 style="font-size: 0.75em;"
                 @click="showAllPoints = !showAllPoints">
                 <i :class="showAllPoints ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"></i>
-                {{ showAllPoints ? 'Show less' : `Show ${Object.keys(modelValue[signalDescriptor].waveform.data).length - 3} more points` }}
+                {{ showAllPoints ? 'Show less' : `Show ${pointCount - 3} more points` }}
             </button>
         </div>
         <button
