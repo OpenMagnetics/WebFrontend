@@ -23,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, screenshot } from './utils.js';
-import { engineLogMessages } from './utils/engineLog.js';
+import { engineLogMessages, engineLogRecords } from './utils/engineLog.js';
 import { installActivityProbe, activityMark, waitForIdle, waitForActionSince } from './utils/activity.js';
 
 // ABT #929: repo-relative, not '/home/alf/...'. These only ever resolved on one machine.
@@ -1325,6 +1325,140 @@ test.describe('Winding Studio P0', () => {
     });
     expect(turns, 'the toroid is re-wound with its turns').toBeGreaterThan(0);
     await ss(page, 'ws30-toroid-winding-order-z');
+  });
+
+  // ABT #2899: a section's number of layers can be forced. The section gear has a Number of layers
+  // field: empty lets the wind choose (it shows the count it laid), a whole number forces the section to
+  // it. The forced count is the section's stored numberLayers, sent with every wind (the engine builds
+  // the sections anew, so it would otherwise be lost), and emptying the field gives the choice back.
+  test('WS-31 builder: the section gear forces a section\'s number of layers, keeps it over a re-wind, and gives it back', async ({ page }) => {
+    test.setTimeout(300000);
+    await goToMagneticTool(page);
+    await injectMas(page, CLASSIC_FIXTURE);
+    await expectInjectedDesignShown(page, CLASSIC_FIXTURE);
+    const opening = await activityMark(page);
+    const studio = await openStudio(page);
+    // Opening the studio can start a wind; the premise is read once it has landed.
+    await waitForIdle(page, { since: opening, label: 'the builder after opening the studio', timeout: 120000 });
+    const SECTION = 'Secondary 1 section 0';
+    const sectionState = () => page.evaluate((sectionName) => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const coil = pinia._s.get('mas').mas.magnetic.coil;
+      const section = (coil.sectionsDescription ?? []).find((s) => s.name === sectionName);
+      return {
+        numberLayers: section?.numberLayers ?? null,
+        layers: (coil.layersDescription ?? []).filter((l) => l.type === 'conduction' && l.section === sectionName).length,
+        turns: (coil.turnsDescription ?? []).length,
+      };
+    }, SECTION);
+    await page.waitForFunction((sectionName) => {
+      const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+      if (pinia == null) return false;   // ABT #929: not mounted yet, poll again
+      const coil = pinia._s.get('mas').mas?.magnetic?.coil;
+      return (coil?.layersDescription ?? []).some((l) => l.type === 'conduction' && l.section === sectionName);
+    }, SECTION, { timeout: 60000 });
+    const before = await sectionState();
+    expect(before, 'the fixture lays Secondary 1 in one layer, chosen by the wind (premise)').toMatchObject({ numberLayers: null, layers: 1 });
+
+    const openGear = async () => {
+      const gear = studio.locator('[data-cy$="-WindingStudio-section-gear"]');
+      // After an apply the section stays selected (its move handle covers its turns): reuse its gear.
+      if (!(await gear.isVisible())) {
+        await studio.locator('.winding-studio-turn[data-studio-winding="Secondary 1"]').first().click();
+      }
+      await expect(gear).toBeVisible({ timeout: 5000 });
+      await gear.click();
+      await expect(studio.locator('[data-cy$="-WindingStudio-section-menu"]')).toBeVisible({ timeout: 3000 });
+      return studio.locator('[data-cy$="-WindingStudio-section-number-layers"]');
+    };
+    const apply = async (label) => {
+      const mark = await activityMark(page);
+      await studio.locator('[data-cy$="-WindingStudio-section-apply"]').click();
+      await expect(studio.locator('[data-cy$="-WindingStudio-section-menu"]')).not.toBeVisible({ timeout: 3000 });
+      await waitForActionSince(page, mark, 'magneticBuilderTaskQueue.wind', { timeout: 60000 });
+      await waitForIdle(page, { since: mark, label, timeout: 120000 });
+    };
+
+    let field = await openGear();
+    await expect(field, 'an unforced section shows the wind\'s count as the field\'s hint').toHaveAttribute('placeholder', 'auto (1)');
+    await expect(field).toHaveValue('');
+    await field.fill('0');
+    await expect(studio.locator('[data-cy$="-WindingStudio-section-apply"]'), '0 is not a number of layers').toBeDisabled();
+    await field.fill('2');
+    await apply('the wind forcing Secondary 1 to 2 layers');
+    await expect.poll(sectionState, { message: 'Secondary 1 is wound in the 2 layers it was forced to', timeout: 30000 })
+      .toMatchObject({ numberLayers: 2, layers: 2, turns: before.turns });
+
+    // Another edit of the section re-winds the coil: the forced count rides that wind too.
+    field = await openGear();
+    await expect(field, 'the field shows the forced count').toHaveValue('2');
+    await studio.locator('[data-cy$="-WindingStudio-section-turns-alignment"]').selectOption('outerOrBottom');
+    await apply('the re-wind with a new turns alignment');
+    await expect.poll(sectionState, { message: 'the forced count survives a re-wind for another change', timeout: 30000 })
+      .toMatchObject({ numberLayers: 2, layers: 2 });
+
+    field = await openGear();
+    await field.fill('');
+    await apply('the wind with the count given back');
+    await expect.poll(sectionState, { message: 'emptied, the field gives the count back to the wind', timeout: 30000 })
+      .toMatchObject({ numberLayers: null, layers: 1 });
+    expect(await engineLogMessages(page, { source: ['Winding', 'Winding Studio'], level: 'ERROR' })).toEqual([]);
+    await ss(page, 'ws31-forced-number-layers');
+  });
+
+  // ABT #2899: a count even the whole winding window cannot hold is refused by MKF with
+  // COIL_FORCED_LAYERS_DO_NOT_FIT. The refusal is an Engine log record carrying that code, and the
+  // section keeps the count it had (the coil is not changed).
+  test('WS-32 builder: a forced number of layers the window cannot hold is refused, logged with its code, and put back', async ({ page }) => {
+    test.setTimeout(300000);
+    await goToMagneticTool(page);
+    await injectMas(page, CLASSIC_FIXTURE);
+    await expectInjectedDesignShown(page, CLASSIC_FIXTURE);
+    const opening = await activityMark(page);
+    const studio = await openStudio(page);
+    // Opening the studio can start a wind; the premise is read once it has landed.
+    await waitForIdle(page, { since: opening, label: 'the builder after opening the studio', timeout: 120000 });
+    const SECTION = 'Primary section 0';
+    const coilState = () => page.evaluate((sectionName) => {
+      const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+      const coil = pinia._s.get('mas').mas.magnetic.coil;
+      const section = (coil.sectionsDescription ?? []).find((s) => s.name === sectionName);
+      return {
+        numberLayers: section?.numberLayers ?? null,
+        layers: (coil.layersDescription ?? []).filter((l) => l.type === 'conduction' && l.section === sectionName).length,
+        turns: JSON.stringify((coil.turnsDescription ?? []).map((t) => t.coordinates)),
+      };
+    }, SECTION);
+    await page.waitForFunction((sectionName) => {
+      const pinia = document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia;
+      if (pinia == null) return false;   // ABT #929: not mounted yet, poll again
+      const coil = pinia._s.get('mas').mas?.magnetic?.coil;
+      return (coil?.layersDescription ?? []).some((l) => l.type === 'conduction' && l.section === sectionName);
+    }, SECTION, { timeout: 60000 });
+    const before = await coilState();
+    expect(before.numberLayers, 'the fixture forces no layer count on the Primary (premise)').toBeNull();
+
+    await studio.locator('.winding-studio-turn[data-studio-winding="Primary"]').first().click();
+    const gear = studio.locator('[data-cy$="-WindingStudio-section-gear"]');
+    await expect(gear).toBeVisible({ timeout: 5000 });
+    await gear.click();
+    await studio.locator('[data-cy$="-WindingStudio-section-number-layers"]').fill('200');
+    const mark = await activityMark(page);
+    await studio.locator('[data-cy$="-WindingStudio-section-apply"]').click();
+    // The wind is expected to fail (waitForActionSince would throw on it): wait for its failure to be
+    // recorded; which refusal it was is checked on the Engine log's code below.
+    await page.waitForFunction(() => window.__omActivity.failed.some((entry) => entry.action === 'magneticBuilderTaskQueue.wind'),
+      null, { timeout: 60000, polling: 100 });
+    await waitForIdle(page, { since: mark, label: 'the refused wind', timeout: 120000 });
+
+    await expect.poll(async () => (await engineLogRecords(page, { source: 'Winding', level: 'ERROR' })).map((r) => r.code),
+      { message: 'MKF\'s refusal reaches the Engine log with its code', timeout: 30000 })
+      .toContain('COIL_FORCED_LAYERS_DO_NOT_FIT');
+    await expect.poll(coilState, { message: 'the section keeps the count it had and the coil is not changed', timeout: 30000 })
+      .toEqual(before);
+    await expect.poll(() => engineLogMessages(page, { source: 'Winding Studio', level: 'WARNING' }), { timeout: 10000 })
+      .toHaveLength(1);
+    await ss(page, 'ws32-forced-number-layers-refused');
   });
 
   // A section margin is [topOrLeft, bottomOrRight]: top/bottom when the window's sections
