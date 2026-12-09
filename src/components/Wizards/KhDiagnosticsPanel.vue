@@ -30,7 +30,9 @@ import { tooltipsConverterWizards } from 'WebSharedComponents/assets/js/texts'
 const WINDING_QUANTITIES = [
     ['currentRms', 'RMS current', 'current_rms', 'A', 'khDiagWindingCurrentRms'],
     ['currentPeak', 'Peak current', 'current_peak', 'A', 'khDiagWindingCurrentPeak'],
-    ['currentAverage', 'Average current', 'current_offset', 'A', 'khDiagWindingCurrentAverage'],
+    // No 'Average current' row: the envelope's current_offset is the waveform's offset parameter (the midpoint of
+    // its ramp), not its mean, and was shown above the RMS current (ABT #3501). The row comes back when Kirchhoff
+    // sends the real mean.
     ['currentRipple', 'Current ripple (pk-pk)', 'current_peakToPeak', 'A', 'khDiagWindingCurrentRipple'],
     ['voltagePeak', 'Peak voltage', 'voltage_peak', 'V', 'khDiagWindingVoltagePeak'],
     ['voltageRms', 'RMS voltage', 'voltage_rms', 'V', 'khDiagWindingVoltageRms'],
