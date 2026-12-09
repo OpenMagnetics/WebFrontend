@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { ADAPTIVE_NUMBER_STEPS } from 'WebSharedComponents/assets/js/numberSteps.js'
 import App from './App.vue'
 import router from "./router";
 import { createPinia } from 'pinia'
@@ -387,6 +388,8 @@ setTimeout(interceptConsole, 100);
 
 // The design flow's one history (design-flow P6): screens and design edits, recorded while the flow is on.
 app.provide('flowHistory', startFlowHistory(router));
+// Number fields step by the value's size (WebSharedComponents/assets/js/numberSteps.js); embedding apps keep step 1.
+app.provide(ADAPTIVE_NUMBER_STEPS, true);
 // The designs kept in this browser for the flow's Continue menu (design-flow P15).
 startLocalAutosave(router);
 app.mount("#app");
