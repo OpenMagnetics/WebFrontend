@@ -225,6 +225,7 @@ export default {
                 data-cy="magnetic-synthesis-next-tool-button"
                 class="storyline-continue-btn storyline-continue-btn-bottom"
                 :class="canContinue[selectedTool]? 'storyline-continue-btn-primary' : 'storyline-continue-btn-outline'"
+                :aria-disabled="canContinue[selectedTool] ? null : 'true'"
                 :title="canContinue[selectedTool] ? null : 'Shows what is missing in the Engine log'"
                 @click="canContinue[selectedTool] ? nextTool() : showWhatIsMissing()"
             >

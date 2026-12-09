@@ -19,6 +19,7 @@
  *          missing core opens it on the core with one main button; finished parts are one line; Focus mode fades the
  *          parts not being worked on and stays on in this browser.
  * BENCH-20: Customize core and Advanced Parasitics show their own Apply/Cancel/Close on the bench (bug report 207).
+ * BENCH-21: an empty design is not simulated without an operating point; the results strip says to add one (ABT #3511).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -481,6 +482,30 @@ test.describe('Build bench', () => {
         await page.locator(`[data-cy="${MB}-AdvancedCoil-Close"]`).click();
         await expect(coilActions).toHaveCount(0);
         await expect(bench).toBeVisible();
+        expectNoConsoleErrors(errors);
+    });
+
+    test('BENCH-21: an empty design with a wire is not simulated without an operating point, and the results strip says what to add', async ({ page }) => {
+        test.setTimeout(300000);
+        const errors = collectConsoleErrors(page);
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        // ABT #3511: a wire on an empty design started a simulation with no operating point, which MAS refuses
+        // ("operatingPoints must NOT have fewer than 1 items"), an error in the console and the coil panel.
+        await page.locator('[data-cy="Header-New"]').click();
+        await page.locator('[data-cy="Header-New-empty"]').click();
+        await pickOption(page, `${MB}-AdvancedCoreInfo-ShapeFamilies`, 'E');
+        await pickFirstOption(page, `${MB}-AdvancedCoreInfo-ShapeNames`);
+        await pickFirstOption(page, `${MB}-MaterialManufacturers`);
+        await pickFirstOption(page, `${MB}-MaterialNames`);
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        await pickOption(page, `-WireType`, 'Round');
+        await pickFirstOption(page, `-WireConductingDiameter`);
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.coil.turnsDescription?.length ?? 0`), { message: 'the coil is wound', timeout: 120000 }).toBeGreaterThan(0);
+        expect(await page.evaluate(`${store('mas')}.mas.inputs.operatingPoints.length`)).toBe(0);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-no-operating-point"]`)).toBeVisible({ timeout: 30000 });
+        await expect(page.locator(`[data-cy="${MB}-CoilInfo-SimulationError"]`)).toHaveCount(0);
         expectNoConsoleErrors(errors);
     });
 

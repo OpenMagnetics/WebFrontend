@@ -135,3 +135,22 @@ test.describe('operating points — removing a point', () => {
         expect(getErrors()).toEqual([]);
     });
 });
+
+// Hotjar 2026-12-09: users clicked "Choose a mode for this operating point first" and nothing happened. The line is
+// a button: it opens that point on its mode chooser, with the first mode focused.
+test('OP-PENDING-1: the "choose a mode" line of a mode-less point opens its mode chooser', async ({ page }) => {
+    test.setTimeout(180000);
+    const getErrors = collectConsoleErrors(page);
+    await openOperatingPointsInManualMode(page);
+    await addOperatingPoint(page);
+    // Back on the first point, the new one shows only the line.
+    await selectButton(page, 0).click();
+    await expect(page.locator('text=Where do you want to import')).toHaveCount(0);
+    const line = page.locator('[data-cy$="-choose-mode-1-button"]');
+    await expect(line).toBeVisible();
+    await line.click();
+    await expect(page.locator('text=Where do you want to import')).toBeVisible();
+    expect(await withPinia(page, (pinia) => pinia._s.get('mas').mas.inputs.operatingPoints.length)).toBe(2);
+    await expect(page.locator('[data-op-col="mode"] .op-mode-btn').first()).toBeFocused();
+    expect(getErrors()).toEqual([]);
+});

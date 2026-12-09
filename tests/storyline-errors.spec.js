@@ -79,7 +79,9 @@ test('STORY-LOCK-1: a locked step and Fix Errors say what they wait for and open
   // Fix Errors opens the same reasons.
   await withPinia(page, (pinia) => { pinia._s.get('engineDiagnostics').panelOpen = false; return true; });
   await expect(page.locator('[data-cy="EngineLogPanel"]')).toHaveCount(0);
-  await nextToolButton(page).first().click();
+  // Continue is still disabled for the gate (aria-disabled); the click reaches it all the same.
+  await expect(nextToolButton(page).first()).toBeDisabled();
+  await nextToolButton(page).first().click({ force: true });
   await expect(panelItems(page).filter({ hasText: /has no name/i }).first()).toBeVisible({ timeout: 20000 });
 });
 
