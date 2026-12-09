@@ -22,6 +22,8 @@ const banner = (page) => page.locator('[data-cy="wizard-results-stale-banner"]')
 const waveformsResults = (page) => page.locator('[data-cy="wizard-waveforms-results"]');
 const diagnosticsBody = (page) => page.locator('[data-cy="wizard-diagnostics-body"]');
 const designMagnetic = (page) => page.locator('[data-cy="wizard-design-magnetic-button"]');
+// Under the button: why it is off (bug report 204, "Design magnetic does nothing").
+const blockedReason = (page) => page.locator('[data-cy="wizard-design-magnetic-blocked-reason"]');
 
 /** The <input> of a Dimension field (its data-cy sits on the InputNumber wrapper). */
 const numberInput = (page, cy) => page.locator(`[data-cy="${cy}"] input`).first();
@@ -55,6 +57,7 @@ async function expectCurrent(page, what) {
     await expect(diagnosticsBody(page), `${what}: diagnostics not greyed`).not.toHaveClass(/results-stale/);
   }
   await expect(designMagnetic(page), `${what}: Design Magnetic enabled`).toBeEnabled();
+  await expect(blockedReason(page), `${what}: no reason for a block`).toHaveCount(0);
 }
 
 async function expectStale(page, reason, what) {
@@ -63,6 +66,8 @@ async function expectStale(page, reason, what) {
   await expect(waveformsResults(page), `${what}: waveforms greyed`).toHaveClass(/results-stale/);
   await expect(diagnosticsBody(page), `${what}: diagnostics greyed`).toHaveClass(/results-stale/);
   await expect(designMagnetic(page), `${what}: Design Magnetic blocked`).toBeDisabled();
+  await expect(blockedReason(page), `${what}: the block says why`).toBeVisible();
+  await expect(blockedReason(page)).toContainText(reason === 'failed' ? 'the last run failed' : 'the inputs changed');
 }
 
 test.describe('Wizard results out of date (ABT #1520) @scenario', () => {

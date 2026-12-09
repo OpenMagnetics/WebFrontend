@@ -57,6 +57,32 @@ test('Design Requirements names each blocking requirement @layout', async ({ pag
   await expect(nextToolButton(page).first()).toHaveText(/Fix Errors/i);
 });
 
+// Hotjar 2026-12-09: users clicked locked steps (Op. Points, Magnetic Builder, Core, ...) and "Fix Errors" over and
+// over and nothing happened. A locked step says which step it waits for and opens the reasons; so does Fix Errors.
+test('STORY-LOCK-1: a locked step and Fix Errors say what they wait for and open the reasons @layout', async ({ page }) => {
+  await openMagneticTool(page);
+  await withPinia(page, (pinia) => {
+    pinia._s.get('mas').mas.inputs.designRequirements.name = '';
+    return true;
+  });
+  await expect(nextToolButton(page).first()).toHaveText(/Fix Errors/i);
+  const locked = page.locator('[data-cy^="storyline-"][aria-disabled="true"]').first();
+  await expect(locked).toBeVisible();
+  // A real click: the step is marked aria-disabled (Playwright would wait for it to be enabled), not HTML-disabled.
+  await locked.click({ force: true });
+  const reason = page.locator('[data-cy="storyline-locked-reason"]');
+  await expect(reason).toBeVisible();
+  await expect(reason).toContainText(/^Op\. Points opens once Design Req\. is complete\./);
+  await page.locator('[data-cy="storyline-show-missing-button"]').click();
+  await expect(panelItems(page).filter({ hasText: /has no name/i }).first()).toBeVisible({ timeout: 20000 });
+
+  // Fix Errors opens the same reasons.
+  await withPinia(page, (pinia) => { pinia._s.get('engineDiagnostics').panelOpen = false; return true; });
+  await expect(page.locator('[data-cy="EngineLogPanel"]')).toHaveCount(0);
+  await nextToolButton(page).first().click();
+  await expect(panelItems(page).filter({ hasText: /has no name/i }).first()).toBeVisible({ timeout: 20000 });
+});
+
 test('Operating Points reasons reach the Engine log @layout', async ({ page }) => {
   await openMagneticTool(page);
 

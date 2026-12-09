@@ -18,6 +18,7 @@
  * BENCH-9: focus aids (P7): a finished design opens with the structure folded and one line saying what is next; a
  *          missing core opens it on the core with one main button; finished parts are one line; Focus mode fades the
  *          parts not being worked on and stays on in this browser.
+ * BENCH-20: Customize core and Advanced Parasitics show their own Apply/Cancel/Close on the bench (bug report 207).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -424,6 +425,62 @@ test.describe('Build bench', () => {
             expect(operatingPoint.excitationsPerWinding[1], 'the new winding has an excitation of its own').not.toBeNull();
         }
         await expect(page.locator(`[data-cy="${MB}-Bench-node-windings"]`)).toContainText('Secondary');
+        expectNoConsoleErrors(errors);
+    });
+
+    test('BENCH-20: Customize core and Advanced Parasitics have a way back to the bench (Cancel, Apply changes, Close)', async ({ page }) => {
+        test.setTimeout(300000);
+        const errors = collectConsoleErrors(page);
+        // Bug report 207 ("no way to exit" Customize core): the custom core's Apply/Cancel lived only in the classic
+        // tool menu, which the bench does not show, so the bench was gone until a reload.
+        // A wizard's design, so the simulation that a wire starts has operating points (an empty design has none: #3511).
+        await openWizardInSpecify(page, getWizard('buck'));
+        await runAnalytical(page);
+        await designMagneticToBench(page);
+        await page.locator(`[data-cy="${MB}-Bench-node-core"]`).click();
+        await pickOption(page, `${MB}-AdvancedCoreInfo-ShapeFamilies`, 'E');
+        await pickFirstOption(page, `${MB}-AdvancedCoreInfo-ShapeNames`);
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape?.name ?? null`), { timeout: 60000 }).not.toBeNull();
+        // Customize needs a shape and a material.
+        await pickFirstOption(page, `${MB}-MaterialManufacturers`);
+        await pickFirstOption(page, `${MB}-MaterialNames`);
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.material?.name ?? ${store('mas')}.mas.magnetic.core.functionalDescription.material ?? ''`), { timeout: 60000 }).not.toBe('');
+        const shape = await page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape.name`);
+        const bench = page.locator(`[data-cy="${MB}-Bench-node-core"]`);
+        const customize = page.locator(`[data-cy$="-Core-Customize-button"]`).first();
+        const actions = page.locator(`[data-cy="${MB}-AdvancedCore-actions"]`);
+
+        await customize.click();
+        await expect(actions).toBeVisible();
+        await expect(bench).toHaveCount(0);
+        await page.locator(`[data-cy="${MB}-AdvancedCore-EditGapping"]`).click();
+        await expect.poll(() => page.evaluate(`${store('state')}.magneticBuilder.submode.core`)).toBe('Gapping');
+        await page.locator(`[data-cy="${MB}-AdvancedCore-Cancel"]`).click();
+        await expect(actions).toHaveCount(0);
+        await expect(bench).toBeVisible();
+        expect(await page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape.name`), 'Cancel keeps the core').toBe(shape);
+
+        await bench.click();
+        await customize.click();
+        await expect(actions).toBeVisible();
+        await page.locator(`[data-cy="${MB}-AdvancedCore-Apply"]`).click();
+        await expect(actions).toHaveCount(0);
+        await expect(bench).toBeVisible();
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.core.name`), { message: 'Apply puts the custom core in the design' }).toBe('Custom');
+
+        // Advanced Parasitics (the coil's advanced view) had the same trap: its Close was in the classic tool menu.
+        // It needs a wire on the winding: a round wire, the selector's first diameter.
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        await pickOption(page, `-WireType`, 'Round');
+        await pickFirstOption(page, `-WireConductingDiameter`);
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription[0].wire?.name ?? ${store('mas')}.mas.magnetic.coil.functionalDescription[0].wire ?? ''`), { timeout: 60000 }).not.toBe('');
+        await page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`).click();
+        await page.locator(`[data-cy$="-Coil-ShowParasiticsView-button"]`).first().click();
+        const coilActions = page.locator(`[data-cy="${MB}-AdvancedCoil-actions"]`);
+        await expect(coilActions).toBeVisible();
+        await page.locator(`[data-cy="${MB}-AdvancedCoil-Close"]`).click();
+        await expect(coilActions).toHaveCount(0);
+        await expect(bench).toBeVisible();
         expectNoConsoleErrors(errors);
     });
 

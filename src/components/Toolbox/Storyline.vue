@@ -1,5 +1,6 @@
 <script setup>
 import { toDashCase, toPascalCase, toTitleCase } from 'WebSharedComponents/assets/js/utils.js'
+import { useEngineDiagnosticsStore } from '../../stores/engineDiagnostics'
 </script>
 
 <script>
@@ -32,6 +33,9 @@ export default {
         var enabledAdventures = {};
         return {
             enabledAdventures,
+            // The locked step the user last clicked: it says what it waits for (Hotjar 2026-12-09, users clicked
+            // locked steps and saw nothing happen).
+            lockedStep: null,
         }
     },
     computed: {
@@ -51,7 +55,7 @@ export default {
         fullLabels() {
             const fullLabels = {}
             for (var key in this.storyline) {
-                fullLabels[key] = toTitleCase(this.storyline[key].title);
+                fullLabels[key] = toTitleCase(this.storyline[key].title).replace(/\s+/g, ' ').trim();
             }
             return fullLabels
         },
@@ -86,6 +90,7 @@ export default {
             this.calculateDisabled();
         },
         selectedTool: function(newVal, oldVal) { // watch it
+            this.lockedStep = null;
             this.calculateDisabled();
         },
         'storyline': {
@@ -144,6 +149,28 @@ export default {
         nextTool(hideForever) {
             this.$emit("nextTool");
         },
+        clickStep(index) {
+            if (this.enabledAdventures[index]) {
+                this.lockedStep = null;
+                this.$emit('changeTool', index);
+            }
+            else {
+                this.lockedStep = index;
+            }
+        },
+        /** The first step before this one that is not complete: the one a locked step waits for. */
+        blockingStep(index) {
+            for (const key in this.storyline) {
+                if (key == index) break;
+                if (key in this.canContinue && !this.canContinue[key]) return key;
+            }
+            return null;
+        },
+        // The reasons are ERROR records of the "Design step" module in the Engine log; this opens it rather than
+        // copying them here.
+        showWhatIsMissing() {
+            useEngineDiagnosticsStore().panelOpen = true;
+        },
         getInnerWidth() {
             return window.innerWidth;
         },
@@ -172,9 +199,9 @@ export default {
                             'storyline-step-upcoming': index != selectedTool && enabledAdventures[index] && !isCompleted(index),
                             'storyline-step-pending': index != selectedTool && !enabledAdventures[index]
                         }"
-                        :disabled="!enabledAdventures[index]"
-                        :title="fullLabels[index]"
-                        @click="$emit('changeTool', index)"
+                        :aria-disabled="enabledAdventures[index] ? null : 'true'"
+                        :title="enabledAdventures[index] ? fullLabels[index] : `${fullLabels[index]}: complete the steps before it first`"
+                        @click="clickStep(index)"
                     >
                         {{shortenedLabels[index]}}
                     </button>
@@ -187,13 +214,19 @@ export default {
                     </div>
                 </template>
             </div>
+            <div v-if="lockedStep != null && !enabledAdventures[lockedStep]" class="storyline-locked" role="status" data-cy="storyline-locked-reason">
+                <i class="pi pi-lock mr-1"></i>
+                <span v-if="blockingStep(lockedStep) != null">{{fullLabels[lockedStep]}} opens once {{fullLabels[blockingStep(lockedStep)]}} is complete.</span>
+                <span v-else>{{fullLabels[lockedStep]}} opens once the steps before it are complete.</span>
+                <button type="button" class="storyline-locked-btn" data-cy="storyline-show-missing-button" @click="showWhatIsMissing">Show what is missing</button>
+            </div>
             <button
                 v-if="storyline[selectedTool] != null && storyline[selectedTool].nextTool != null && !storyline[selectedTool].hideContinueButton"
-                :disabled="!canContinue[selectedTool]"
                 data-cy="magnetic-synthesis-next-tool-button"
                 class="storyline-continue-btn storyline-continue-btn-bottom"
                 :class="canContinue[selectedTool]? 'storyline-continue-btn-primary' : 'storyline-continue-btn-outline'"
-                @click="nextTool"
+                :title="canContinue[selectedTool] ? null : 'Shows what is missing in the Engine log'"
+                @click="canContinue[selectedTool] ? nextTool() : showWhatIsMissing()"
             >
                 {{canContinue[selectedTool]? 'Continue' : 'Fix Errors'}}
             </button>
@@ -356,6 +389,24 @@ export default {
     border-color: rgba(var(--p-white-rgb), 0.06);
     color: rgba(var(--p-white-rgb), 0.4);
     cursor: not-allowed;
+}
+
+.storyline-locked {
+    margin-top: 0.6rem;
+    font-size: 0.75rem;
+    color: var(--p-warning);
+}
+
+.storyline-locked-btn {
+    display: block;
+    margin-top: 0.3rem;
+    padding: 0;
+    font: inherit;
+    color: var(--p-primary);
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 .storyline-connector {

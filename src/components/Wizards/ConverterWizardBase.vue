@@ -1463,6 +1463,13 @@ export default {
         <slot name="col1-footer" :catalogMode="catalogMode" :resultsStale="resultsStale">
           <!-- Wizard can place action buttons here -->
         </slot>
+        <!-- Next to the button it blocks: a disabled Design Magnetic must say why (bug report 204, users
+             clicked it and saw nothing happen; the banner over the waveforms is out of sight here). -->
+        <div v-if="resultsStale" class="design-blocked-reason mt-1" role="status" data-cy="wizard-design-magnetic-blocked-reason">
+          <i class="pi pi-info-circle mr-1"></i>
+          <span v-if="resultsStaleReason === 'failed'">Design Magnetic is off: the last run failed. Fix the inputs and run Analytical or Simulated again.</span>
+          <span v-else>Design Magnetic is off: the inputs changed since these results. Run Analytical or Simulated again.</span>
+        </div>
         <!-- ABT #2304: this wizard's latest run is not in the design it handed off. -->
         <div v-if="designUpdateAvailable || designUpdateError || designUpdateDone" class="compact-card mt-2" data-cy="wizard-update-design-card">
           <div class="compact-body">
@@ -1786,6 +1793,7 @@ export default {
 /* Results that no longer answer for the current inputs (ABT #1520) */
 .results-stale { opacity: 0.4; filter: grayscale(1); transition: opacity 0.15s ease, filter 0.15s ease; }
 .results-stale-banner { background: rgb(from var(--p-warning) r g b / 0.12); border: 1px solid rgb(from var(--p-warning) r g b / 0.5); border-radius: 6px; color: var(--p-warning); font-size: 0.8rem; font-weight: 500; padding: 6px 10px; }
+.design-blocked-reason { color: var(--p-warning); font-size: 0.75rem; text-align: right; }
 .results-stale-tag { color: var(--p-warning); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
 
 /* Form check */
