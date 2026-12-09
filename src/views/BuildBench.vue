@@ -7,6 +7,10 @@ import DesignFlowStages from '../components/DesignFlowStages.vue'
 </script>
 
 <script>
+import { useTaskQueueStore } from '../stores/taskQueue'
+import { useLocalDesignsStore } from '../stores/localDesigns'
+import { startFromRequirements } from '../assets/js/designStarts.js'
+
 /**
  * The Build stage of the design-flow redesign, on the design open in this browser (the same MAS the
  * classic builder edits, so the two can be switched at any time). Reached only through the footer's
@@ -30,8 +34,12 @@ export default {
         },
     },
     methods: {
-        async startFromRequirements() {
-            await this.$router.push({ name: 'SpecifyStage', query: { view: 'requirements' } });
+        // A new design from requirements, as the header's New does: Specify's requirements view only edits an open design.
+        async newFromRequirements() {
+            await startFromRequirements({
+                router: this.$router, stateStore: this.$stateStore, userStore: this.$userStore,
+                masStore: this.masStore, taskQueueStore: useTaskQueueStore(), localDesigns: useLocalDesignsStore(),
+            }, 'Power');
         },
     },
 }
@@ -61,7 +69,7 @@ export default {
                 <p>The bench works on the design open in this browser. Start one from a converter or from its requirements, then come back here.</p>
                 <div class="bench-empty-actions">
                     <router-link class="bench-empty-btn bench-empty-btn-main" :to="{ name: 'SpecifyStage', query: { view: 'converter' } }" data-cy="BuildBench-start-converter">Start from a converter</router-link>
-                    <button type="button" class="bench-empty-btn" data-cy="BuildBench-start-requirements" @click="startFromRequirements">Start from requirements</button>
+                    <button type="button" class="bench-empty-btn" data-cy="BuildBench-start-requirements" @click="newFromRequirements">Start from requirements</button>
                 </div>
             </div>
         </main>

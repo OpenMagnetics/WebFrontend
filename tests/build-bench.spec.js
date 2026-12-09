@@ -396,6 +396,48 @@ test.describe('Build bench', () => {
         await expect(page).toHaveURL(/\/specify\?view=converter$/);
     });
 
+    test('BENCH-18: on an empty bench the windings panel sets the number of windings, each new one with its own excitation', async ({ page }) => {
+        test.setTimeout(300000);
+        const errors = collectConsoleErrors(page);
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        // A user report (2026-12-09): "Seems like I can only add one winding". The bench, with no requirements step
+        // before it, had no way to add one: the selector was shown only in the standalone builder app.
+        await page.locator('[data-cy="Header-New"]').click();
+        await page.locator('[data-cy="Header-New-empty"]').click();
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toContainText('not set', { timeout: 30000 });
+        // No operating point is defined on an empty bench, so Advise has nothing to go on: the user picks the shape.
+        await pickOption(page, `${MB}-AdvancedCoreInfo-ShapeFamilies`, 'E');
+        await pickFirstOption(page, `${MB}-AdvancedCoreInfo-ShapeNames`);
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.core.functionalDescription.shape?.name ?? null`), { timeout: 60000 }).not.toBeNull();
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        await expect(page.locator(`[data-cy="${MB}-NumberWindings-select"]`)).toBeVisible({ timeout: 30000 });
+        await pickOption(page, `${MB}-NumberWindings`, '2');
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription.map((w) => w.name).join(',')`), { timeout: 30000 }).toBe('Primary,Secondary');
+        const inputs = await page.evaluate(`JSON.parse(JSON.stringify(${store('mas')}.mas.inputs))`);
+        expect(inputs.designRequirements.turnsRatios.length).toBe(1);
+        for (const operatingPoint of inputs.operatingPoints) {
+            expect(operatingPoint.excitationsPerWinding.length).toBe(2);
+            // A null excitation crashed the operating points and made the saved file unloadable (user report #181); the
+            // store seeds it after the windings change.
+            expect(operatingPoint.excitationsPerWinding[1], 'the new winding has an excitation of its own').not.toBeNull();
+        }
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-windings"]`)).toContainText('Secondary');
+        expectNoConsoleErrors(errors);
+    });
+
+    test('BENCH-19: with no design open, Start from requirements opens a new design in the requirements editor', async ({ page }) => {
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        await expect(page.locator('[data-cy="BuildBench-no-design"]')).toBeVisible();
+        await page.locator('[data-cy="BuildBench-start-requirements"]').click();
+        await expect(page).toHaveURL(/\/specify\?view=requirements$/);
+        await expect(page.locator('[data-cy="Specify-DesignRequirements-NumberWindings-select"]')).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('[data-cy="Specify-no-design"]')).toHaveCount(0);
+    });
+
     test('BENCH-11: Settings opens from the header, and with automatic redraw and simulation off the bench offers them by hand', async ({ page }) => {
         await buckDesignInBuilder(page);
         await switchDesignFlow(page);

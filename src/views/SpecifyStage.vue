@@ -14,6 +14,7 @@ import { useCloudDesignStore } from '../stores/cloudDesign'
 import { WIZARD_GROUPS } from '../components/Wizards/wizardCatalog'
 import { loadMasFile } from '../services/loadMasFile'
 import { useLocalDesignsStore } from '../stores/localDesigns'
+import { startFromRequirements } from '../assets/js/designStarts.js'
 
 /**
  * The Specify stage of the design flow (design-flow plan 1, P11): what the magnetic must do, entered one of three
@@ -84,6 +85,12 @@ export default {
         }
     },
     methods: {
+        async newFromRequirements() {
+            await startFromRequirements({
+                router: this.$router, stateStore: this.$stateStore, userStore: this.$userStore,
+                masStore: this.masStore, taskQueueStore: this.taskQueueStore, localDesigns: useLocalDesignsStore(),
+            }, 'Power');
+        },
         async chooseWay(key) {
             await this.$router.replace({ query: { ...this.$route.query, view: key } });
         },
@@ -193,8 +200,9 @@ export default {
                         <OperatingPoints dataTestLabel="Specify-OperatingPoints" />
                     </template>
                     <div v-else class="spec-empty" data-cy="Specify-no-design">
-                        <p>No design is open yet. Start it from a converter, or open a file of a design.</p>
-                        <button type="button" class="spec-btn spec-btn-main" @click="chooseWay(SpecifyWay.Converter)">Start from a converter</button>
+                        <p>No design is open yet. Start a new one from its requirements, from a converter, or open a file of a design.</p>
+                        <button type="button" class="spec-btn spec-btn-main" data-cy="Specify-start-requirements" @click="newFromRequirements">Start a new design from requirements</button>
+                        <button type="button" class="spec-btn" @click="chooseWay(SpecifyWay.Converter)">Start from a converter</button>
                     </div>
                 </template>
 
