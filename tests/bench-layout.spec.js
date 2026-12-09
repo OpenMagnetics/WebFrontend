@@ -11,6 +11,7 @@
  *           And the numbers a user reads on the bench are shown whole: every value of the results strip and the
  *           next-step line with its button are neither cut with "..." nor clipped, in every state at both
  *           widths (Alf, 2026-12-08: at 1280 px they were ellipsised).
+ *           So are the labels of the structure column, folded and open ("Arrangement" was cut folded at 1280 px).
  */
 import { test, expect } from './_coverage.js';
 import { getWizard, runAnalytical, collectConsoleErrors, expectNoConsoleErrors } from './utils/index.js';
@@ -46,6 +47,21 @@ const clippedText = (bench) => {
         const wide = element.scrollWidth - element.clientWidth;
         const tall = element.scrollHeight - element.clientHeight;
         if (wide > 1 || tall > 1) clipped.push({ dataCy: element.dataset.cy, text: element.textContent.trim(), wide, tall });
+    }
+    // The structure column, folded or open: every label of it is shown whole, none pushed past its node or the column.
+    const structure = document.querySelector(`[data-cy="${bench}-Bench-Structure"]`);
+    if (structure != null) {
+        const columnRight = structure.getBoundingClientRect().right;
+        const labels = structure.querySelectorAll('.bench-bar, .bench-kind, .bench-node, .bench-node-title, .bench-node-line');
+        for (const element of labels) {
+            const box = element.getBoundingClientRect();
+            if (box.width < 1 || box.height < 1) continue;
+            const wide = element.scrollWidth - element.clientWidth;
+            const beyond = box.right - columnRight;
+            if (wide > 1 || beyond > 1) clipped.push({ dataCy: element.closest('[data-cy]')?.dataset.cy, text: element.textContent.trim(), wide, beyond });
+        }
+        const wide = structure.scrollWidth - structure.clientWidth;
+        if (wide > 1) clipped.push({ dataCy: structure.dataset.cy, text: 'the structure column', wide });
     }
     return clipped;
 };
