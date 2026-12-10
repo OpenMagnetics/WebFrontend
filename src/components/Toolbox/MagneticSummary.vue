@@ -18,6 +18,17 @@ import { useModelSettingsStore } from '/MagneticBuilder/src/stores/modelSettings
 </script>
 
 <script>
+// MAS connectionType values as the summary prints them.
+const connectionTypeLabels = {
+    pin: 'Pin',
+    screw: 'Screw',
+    smt: 'SMT pad',
+    flyingLead: 'Flying lead',
+    tht: 'THT pin',
+    pcbPad: 'PCB pad',
+    chassis: 'Chassis',
+};
+
 export default {
     emits: ["canContinue"],
     props: {
@@ -634,8 +645,9 @@ export default {
                 const name = toTitleCase(winding.name?.toLowerCase() || `Winding ${index + 1}`);
                 const connections = winding?.connections || [];
                 connections.forEach((c, ci) => {
-                    const type = c.type || 'Pin';
-                    const pin = (c.pinName != null && c.pinName !== '') ? c.pinName : '?';
+                    // Show only what the connection states: a missing type or pin is said, never invented.
+                    const type = c.type == null ? 'connection of unstated type' : (connectionTypeLabels[c.type] ?? c.type);
+                    const pin = (c.pinName != null && c.pinName !== '') ? c.pinName : '(pin not stated)';
                     // Connections are ordered start-then-finish: the first is the
                     // winding's start lead, the last is its end lead.
                     let prefix = '';
