@@ -5,8 +5,8 @@
  * the envelope's current_offset, the waveform's offset parameter (its ramp's midpoint), not its mean. At 36 V the
  * primary read 1.965 A "average" against 1.942 A RMS; the mean of the waveform is 1.298 A.
  *
- * KHDIAG-AVG-1: no row may show a waveform parameter as a current statistic: no average above the RMS in any column,
- * and (until Kirchhoff sends the mean) no 'Average current' row at all.
+ * KHDIAG-AVG-1: the Average current row is the waveform's mean: never above the RMS in any column, and on the
+ * secondary (the output inductor's current Io +- dI/2 during the on-time, nothing after) equal to D * Io.
  */
 import { test, expect } from '../_coverage.js';
 import { openWizard, runAnalytical } from '../utils/index.js';
@@ -22,7 +22,16 @@ test('KHDIAG-AVG-1: Single-switch forward: the Windings table shows no average a
     const rms = await read('currentRms');
     expect(rms.length, 'one RMS row per input-voltage point').toBeGreaterThan(0);
     const average = await read('currentAverage');
-    expect(average, 'no Average current row until the envelope carries the mean (ABT #3501)').toEqual([]);
+    expect(average.length, 'an Average current row per input-voltage point').toBe(rms.length);
+    // The single-switch forward's windings: primary, demagnetizing winding, secondary. The output current is the
+    // wizard's (3 A by default) and the duty cycle the diagnostics' own, per point.
+    const { duties, outputCurrent } = await page.evaluate(() => {
+        const panel = window.__omFindComponent('KhDiagnosticsPanel');
+        const wizard = window.__omFindComponent('ForwardWizard');
+        return { duties: panel.points.map((p) => p.d.dutyCycle), outputCurrent: wizard.localData.outputsParameters[0].current };
+    });
+    average.forEach((values, point) => expect(values[2], `point ${point}: the secondary's mean is D * Io`)
+        .toBeCloseTo(duties[point] * outputCurrent, 2));
     average.forEach((values, point) => values.forEach((value, winding) =>
         expect(Math.abs(value), `point ${point}, winding ${winding}: average <= RMS`).toBeLessThanOrEqual(rms[point][winding])));
 });
