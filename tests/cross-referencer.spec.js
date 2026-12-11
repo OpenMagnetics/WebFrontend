@@ -169,7 +169,10 @@ test.describe('Cross-Referencer — run generic core flow', () => {
 
     // Either results appear (table rows) or an error message. Wait for one of them: a fixed 3 s settle was
     // shorter than the run on the live site (3.4 s on 2026-12-08).
-    const error = page.locator('[data-cy$="-ErrorMessage"]').first();
+    // An error label is always in the page (empty when there is no error) and comes before the results table, so
+    // the error side counts only when it has text: `.or(...).first()` resolved to the empty label and the test passed
+    // only while the page showed ABT #3479's "There are no operating points".
+    const error = page.locator('[data-cy$="-ErrorMessage"]:not(:empty)').first();
     const row = page.locator('table tbody tr').first();
     await expect(error.or(row).first(), 'expected either error or results after calculate').toBeVisible({ timeout: 60000 });
     await ss(page, 'RUN-after-calc');

@@ -1,25 +1,10 @@
 <script setup>
-import Module from '../../../assets/js/libCrossReferencers.wasm.js'
-import { locateCrossReferencersFile } from '/src/assets/js/crossReferencersLocateFile'
+import { getCrossReferencers } from '../../../assets/js/crossReferencers.js'
 import { toTitleCase, removeTrailingZeroes, processCoreMaterialTexts, deepCopy, downloadBase64asPDF, clean } from 'WebSharedComponents/assets/js/utils.js'
 
 </script>
 
 <script>
-var crossReferencers = {
-    ready: new Promise(resolve => {
-        Module({
-            // Same place Emscripten would look (next to the script), with the engine cache token.
-            locateFile: locateCrossReferencersFile,
-            onRuntimeInitialized () {
-                crossReferencers = Object.assign(this, {
-                    ready: Promise.resolve()
-                });
-                resolve();
-            }
-        });
-    })
-};
 
 export default {
     props: {
@@ -67,7 +52,7 @@ export default {
     },
     methods: {
         computeTexts() {
-            crossReferencers.ready.then(_ => {
+            getCrossReferencers().then(crossReferencers => {
 
                 var temperatureDependantData25 = JSON.parse(crossReferencers.get_core_material_temperature_dependant_parameters(JSON.stringify(this.coreMaterial), 25));
                 var temperatureDependantData100 = JSON.parse(crossReferencers.get_core_material_temperature_dependant_parameters(JSON.stringify(this.coreMaterial), 100));

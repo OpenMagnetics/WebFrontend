@@ -3,6 +3,8 @@ import { useMasStore } from '../../../stores/mas'
 import { useTaskQueueStore } from '../../../stores/taskQueue'
 import OperatingPoint from '../OperatingPoints/OperatingPoint.vue'
 import Drawer from 'primevue/drawer'
+import { deepCopy } from 'WebSharedComponents/assets/js/utils.js'
+import { defaultOperatingPointExcitation } from 'WebSharedComponents/assets/js/defaults.js'
 
 </script>
 <script>
@@ -79,11 +81,13 @@ export default {
         // Cross-referencer pages may have no operating point selected yet, so
         // operatingPoints / operatingPoints[0] can be absent — guard before access.
         if (this.masStore.mas.inputs.operatingPoints?.[0]?.excitationsPerWinding?.length > 0) {
-            if (this.masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0].current.processed == null || Object.keys(this.masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0].current.processed).length === 0){
-                this.masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0].current.processed = deepCopy(defaultOperatingPointExcitation.current.processed)
-            }
-            if (this.masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0].voltage.processed == null || Object.keys(this.masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0].voltage.processed).length === 0){
-                this.modelValue.voltage.processed = deepCopy(defaultOperatingPointExcitation.voltage.processed)
+            // An excitation may carry only one of its signals (MAS: current and voltage are each optional; the
+            // insulation adviser leaves a voltage-only point). Only a signal that is there gets its processed values.
+            const excitation = this.masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0];
+            for (const signal of ['current', 'voltage']) {
+                if (excitation[signal] != null && (excitation[signal].processed == null || Object.keys(excitation[signal].processed).length === 0)) {
+                    excitation[signal].processed = deepCopy(defaultOperatingPointExcitation[signal].processed);
+                }
             }
         }
         this.$emit("canContinue", this.canContinue);

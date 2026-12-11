@@ -1,6 +1,5 @@
 <script setup>
-import Module from '../../../assets/js/libCrossReferencers.wasm.js'
-import { locateCrossReferencersFile } from '/src/assets/js/crossReferencersLocateFile'
+import { getCrossReferencers } from '../../../assets/js/crossReferencers.js'
 import { toTitleCase, removeTrailingZeroes, processCoreTexts, coreTextsToLatex, deepCopy, downloadBase64asPDF, cleanKeepingCoreMaterials, download } from 'WebSharedComponents/assets/js/utils.js'
 import Core3DVisualizer from 'WebSharedComponents/Common/Core3DVisualizer.vue'
 import CoreSTPExporter from '../../Exporters/CoreSTPExporter.vue'
@@ -10,20 +9,6 @@ import CoreTechnicalDrawingExporter from '../../Exporters/CoreTechnicalDrawingEx
 </script>
 
 <script>
-var crossReferencers = {
-    ready: new Promise(resolve => {
-        Module({
-            // Same place Emscripten would look (next to the script), with the engine cache token.
-            locateFile: locateCrossReferencersFile,
-            onRuntimeInitialized () {
-                crossReferencers = Object.assign(this, {
-                    ready: Promise.resolve()
-                });
-                resolve();
-            }
-        });
-    })
-};
 
 export default {
     props: {
@@ -130,7 +115,7 @@ export default {
             });
         },
         computeTexts() {
-            crossReferencers.ready.then(_ => {
+            getCrossReferencers().then(crossReferencers => {
                 const materialName = this.mas.magnetic.core.functionalDescription.material;
 
                 if (this.mas.magnetic.core.gapping == undefined) {

@@ -5,8 +5,7 @@ import { deepCopy } from 'WebSharedComponents/assets/js/utils.js'
 import Dimension from 'WebSharedComponents/DataInput/Dimension.vue'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
 import SeveralElementsFromList from 'WebSharedComponents/DataInput/SeveralElementsFromList.vue'
-import Module from '../../../assets/js/libCrossReferencers.wasm.js'
-import { locateCrossReferencersFile } from '/src/assets/js/crossReferencersLocateFile'
+import { getCrossReferencers } from '../../../assets/js/crossReferencers.js'
 import CoreGappingSelector from 'WebSharedComponents/Common/CoreGappingSelector.vue'
 import OperatingPointOffcanvas from './OperatingPointOffcanvas.vue'
 import MaximumDimensions from 'WebSharedComponents/Common/MaximumDimensions.vue'
@@ -15,20 +14,6 @@ import MaximumDimensions from 'WebSharedComponents/Common/MaximumDimensions.vue'
 
 <script>
 
-var crossReferencers = {
-    ready: new Promise(resolve => {
-        Module({
-            // Same place Emscripten would look (next to the script), with the engine cache token.
-            locateFile: locateCrossReferencersFile,
-            onRuntimeInitialized () {
-                crossReferencers = Object.assign(this, {
-                    ready: Promise.resolve()
-                });
-                resolve();
-            }
-        });
-    })
-};
 
 export default {
     props: {
@@ -93,7 +78,7 @@ export default {
     methods: {
         getShapeNames() {
             // async: canonicalizeReferenceShape() below awaits the engine (ABT #937).
-            crossReferencers.ready.then(async _ => {
+            getCrossReferencers().then(async crossReferencers => {
                 const coreShapeFamiliesHandle = crossReferencers.get_available_core_shape_families();
                 for (var i = coreShapeFamiliesHandle.size() - 1; i >= 0; i--) {
                     this.coreShapeFamilies.push(coreShapeFamiliesHandle.get(i));
@@ -171,7 +156,7 @@ export default {
             reference.shape = this.coreShapeNames[1];
         },
         getMaterialNames() {
-            crossReferencers.ready.then(_ => {
+            getCrossReferencers().then(crossReferencers => {
                 const coreMaterialManufacturersHandle = crossReferencers.get_available_core_manufacturers();
                 for (var i = coreMaterialManufacturersHandle.size() - 1; i >= 0; i--) {
                     this.coreMaterialManufacturers.push(coreMaterialManufacturersHandle.get(i));

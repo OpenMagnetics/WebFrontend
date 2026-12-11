@@ -2,11 +2,10 @@
 import { useMasStore } from '../../stores/mas'
 import { useCrossReferencerStore } from '../../stores/crossReferencer'
 import { useTaskQueueStore } from '../../stores/taskQueue'
-import { defaultCore, defaultInputs, coreCrossReferencerPossibleLabels } from 'WebSharedComponents/assets/js/defaults.js'
+import { defaultCore, defaultInputs, defaultOperatingConditions, defaultOperatingPointExcitation, coreCrossReferencerPossibleLabels } from 'WebSharedComponents/assets/js/defaults.js'
 import { toCamelCase, formatUnit, removeTrailingZeroes, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
-import Module from '../../assets/js/libCrossReferencers.wasm.js'
-import { locateCrossReferencersFile } from '/src/assets/js/crossReferencersLocateFile'
+import { getCrossReferencers } from '../../assets/js/crossReferencers.js'
 import CoreCrossReferencerInputs from './CoreCrossReferencer/CoreCrossReferencerInputs.vue'
 import CoreCrossReferencerTable from './CoreCrossReferencer/CoreCrossReferencerTable.vue'
 import ScatterChartComparator from 'WebSharedComponents/Common/ScatterChartComparator.vue'
@@ -15,20 +14,6 @@ import CoreCrossReferencerOutput from './CoreCrossReferencer/CoreCrossReferencer
 
 <script>
 
-var crossReferencers = {
-    ready: new Promise(resolve => {
-        Module({
-            // Same place Emscripten would look (next to the script), with the engine cache token.
-            locateFile: locateCrossReferencersFile,
-            onRuntimeInitialized () {
-                crossReferencers = Object.assign(this, {
-                    ready: Promise.resolve()
-                });
-                resolve();
-            }
-        });
-    })
-};
 
 export default {
     props: {
@@ -100,6 +85,19 @@ export default {
         }
     },
     created () {
+        // The alternatives are scored at an operating point (core losses, saturation). A design with none -- a first
+        // visit, or a new design in the flow -- gets the standard default point (100 kHz, triangular current, square voltage, 25 C),
+        // which the operating-point drawer shows and edits (ABT #3479, Alf 2026-12-10: "Seed the default point").
+        // Seeded here, before the drawer mounts, so the drawer fills its processed values from it.
+        if (!(this.masStore.mas.inputs.operatingPoints?.length > 0)) {
+            // defaultOperatingPointExcitation: waveforms AND processed values that agree (100 V p-p square, 10 A p-p
+            // triangle, duty 0.5), so the drawer has nothing to fill in.
+            this.masStore.mas.inputs.operatingPoints = [{
+                name: 'Operating Point 1',
+                conditions: deepCopy(defaultOperatingConditions),
+                excitationsPerWinding: [deepCopy(defaultOperatingPointExcitation)],
+            }];
+        }
         this.masStore.$onAction((action) => {
             if (action.name == "updatedInputExcitationProcessed") {
                 this.hideOutputs = true;
@@ -116,7 +114,7 @@ export default {
     methods: {
         async calculateCrossReferencedCoresValues() {
             try {
-                await crossReferencers.ready;
+                const crossReferencers = await getCrossReferencers();
                 const coreAux = deepCopy(this.crossReferencerStore.coreReferenceInputs.core);
                 coreAux['geometricalDescription'] = null;
                 coreAux['processedDescription'] = null;

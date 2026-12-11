@@ -5,27 +5,12 @@ import { deepCopy } from 'WebSharedComponents/assets/js/utils.js'
 import Dimension from 'WebSharedComponents/DataInput/Dimension.vue'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
 import SeveralElementsFromList from 'WebSharedComponents/DataInput/SeveralElementsFromList.vue'
-import Module from '../../../assets/js/libCrossReferencers.wasm.js'
-import { locateCrossReferencersFile } from '/src/assets/js/crossReferencersLocateFile'
+import { getCrossReferencers } from '../../../assets/js/crossReferencers.js'
 
 </script>
 
 <script>
 
-var crossReferencers = {
-    ready: new Promise(resolve => {
-        Module({
-            // Same place Emscripten would look (next to the script), with the engine cache token.
-            locateFile: locateCrossReferencersFile,
-            onRuntimeInitialized () {
-                crossReferencers = Object.assign(this, {
-                    ready: Promise.resolve()
-                });
-                resolve();
-            }
-        });
-    })
-};
 
 export default {
     props: {
@@ -64,7 +49,7 @@ export default {
     },
     methods: {
         getMaterialNames() {
-            crossReferencers.ready.then(_ => {
+            getCrossReferencers().then(crossReferencers => {
                 const coreMaterialManufacturersHandle = crossReferencers.get_available_core_manufacturers();
                 for (var i = coreMaterialManufacturersHandle.size() - 1; i >= 0; i--) {
                     this.coreMaterialManufacturers.push(coreMaterialManufacturersHandle.get(i));

@@ -3,8 +3,7 @@ import { useCrossReferencerStore } from '../../stores/crossReferencer'
 import { defaultCore, defaultInputs, coreMaterialCrossReferencerPossibleLabels } from 'WebSharedComponents/assets/js/defaults.js'
 import { deepCopy,  formatUnit, removeTrailingZeroes } from 'WebSharedComponents/assets/js/utils.js'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
-import Module from '../../assets/js/libCrossReferencers.wasm.js'
-import { locateCrossReferencersFile } from '/src/assets/js/crossReferencersLocateFile'
+import { getCrossReferencers } from '../../assets/js/crossReferencers.js'
 import CoreMaterialCrossReferencerInputs from './CoreMaterialCrossReferencer/CoreMaterialCrossReferencerInputs.vue'
 import CoreMaterialCrossReferencerTable from './CoreMaterialCrossReferencer/CoreMaterialCrossReferencerTable.vue'
 import ScatterChartComparator from 'WebSharedComponents/Common/ScatterChartComparator.vue'
@@ -13,20 +12,6 @@ import CoreMaterialCrossReferencerOutput from './CoreMaterialCrossReferencer/Cor
 
 <script>
 
-var crossReferencers = {
-    ready: new Promise(resolve => {
-        Module({
-            // Same place Emscripten would look (next to the script), with the engine cache token.
-            locateFile: locateCrossReferencersFile,
-            onRuntimeInitialized () {
-                crossReferencers = Object.assign(this, {
-                    ready: Promise.resolve()
-                });
-                resolve();
-            }
-        });
-    })
-};
 
 export default {
     props: {
@@ -80,7 +65,7 @@ export default {
     },
     methods: {
         calculateCrossReferencedCoreMaterialsValues() {
-            crossReferencers.ready.then(_ => {
+            getCrossReferencers().then(crossReferencers => {
                 const auxString = crossReferencers.calculate_cross_referenced_core_material(this.crossReferencerStore.coreMaterialReferenceInputs.material,
                                                                                             this.crossReferencerStore.coreMaterialReferenceInputs.temperature,
                                                                                             this.crossReferencerStore.coreMaterialReferenceInputs.numberMaximumResults,
