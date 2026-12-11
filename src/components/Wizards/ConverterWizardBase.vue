@@ -1,6 +1,6 @@
 <script>
 import ConverterWaveformVisualizer from './ConverterWaveformVisualizer.vue'
-import { recordDesign } from 'WebSharedComponents/assets/js/telemetry.js'
+import { recordDesign, recordFailure, TELEMETRY_ERROR_CODES } from 'WebSharedComponents/assets/js/telemetry.js'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 import { useWizardInputsStore } from '../../stores/wizardInputs'
 import { useAdviseCacheStore } from '../../stores/adviseCache'
@@ -399,6 +399,8 @@ export default {
       } catch (error) {
         console.error(`Error in ${mode} waveform action:`, error);
         wizard.waveformError = error.message || `Failed to get ${mode} waveforms`;
+        // ABT #3504. No design attached: the run's inputs are the wizard's, not a MAS.
+        recordFailure({ error_code: TELEMETRY_ERROR_CODES.WIZARD_RUN_FAILED, source: `wizard/${this.title}/${mode}`, mas: null, error });
         // Whatever is still on screen came from an earlier run: mark it, never let it pass
         // for the answer to the inputs that just failed (ABT #1520).
         this.lastRunError = wizard.waveformError;
@@ -1079,6 +1081,7 @@ export default {
         return { success: true, operatingPoints: ops, designRequirements: dr };
       } catch (e) { 
         console.error('processWizardData:', e); 
+        recordFailure({ error_code: TELEMETRY_ERROR_CODES.WIZARD_RUN_FAILED, source: `wizard/${this.title}/design_magnetic`, mas: null, error: e });
         return { success: false, error: e.message }; 
       }
     },

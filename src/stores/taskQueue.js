@@ -1,3 +1,6 @@
+import { recordAdviserRun } from 'WebSharedComponents/assets/js/telemetry.js'
+// Used at call time only (kirchhoffHandoff imports this store), so the import cycle is harmless.
+import { masIsBuildable } from '/src/composables/kirchhoffHandoff'
 import { defineStore } from 'pinia'
 import { waitForMkf, isWorkerMode, updateEngineSettings, queueEngineSettingsTask } from 'WebSharedComponents/assets/js/mkfRuntime'
 // Converter design + ngspice simulation moved from webMKF (magnetics-only now) to webKirchhoff.
@@ -339,7 +342,12 @@ export const useTaskQueueStore = defineStore('taskQueue', {
         advisedCoresCalculated(success = true, dataOrMessage = '') {
         },
 
+        // Every run is recorded with its number of results, or its failure (ABT #3504).
         async calculateAdvisedCores(inputs, weights, count, mode) {
+            return recordAdviserRun({ source: 'core_adviser', run: () => this.calculateAdvisedCoresInEngine(inputs, weights, count, mode), countOf: (result) => result.data.length });
+        },
+
+        async calculateAdvisedCoresInEngine(inputs, weights, count, mode) {
             const mkf = await waitForMkf();
             await mkf.ready;
 
@@ -385,7 +393,14 @@ export const useTaskQueueStore = defineStore('taskQueue', {
         advisedMagneticsCalculated(success = true, dataOrMessage = '') {
         },
 
+        // Every run is recorded with its number of results, or its failure (ABT #3504).
         async calculateAdvisedMagnetics(inputs, weights, count, mode) {
+            // Counted as the user sees them: designs that failed MKF's validity filters are not offered (ABT #260).
+            return recordAdviserRun({ source: 'magnetic_adviser', run: () => this.calculateAdvisedMagneticsInEngine(inputs, weights, count, mode),
+                                      countOf: (result) => result.data.filter((datum) => masIsBuildable(datum.mas)).length });
+        },
+
+        async calculateAdvisedMagneticsInEngine(inputs, weights, count, mode) {
             const mkf = await waitForMkf();
             await mkf.ready;
 
