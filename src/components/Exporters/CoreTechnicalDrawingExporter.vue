@@ -6,6 +6,8 @@ import { initMvbWorker, drawCoreGappingTechnicalDrawing } from 'WebSharedCompone
 
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: { type: String, default: '' },
         core: { type: Object, required: true },
         fullCoreModel: { type: Boolean, default: true },
@@ -57,7 +59,7 @@ export default {
             :class="classProp"
             @click="onClick"
         >
-            {{ exporting ? 'Building…' : 'Download Technical Drawing' }}
+            {{ exporting ? 'Building…' : (label ?? 'Download Technical Drawing') }}
         </button>
     </div>
 </template>

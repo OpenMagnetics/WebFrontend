@@ -6,6 +6,8 @@ import { initMvbWorker, buildMagneticSTEP } from 'WebSharedComponents/assets/js/
 
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: { type: String, default: '' },
         core: { type: Object, required: true },
         coil: { type: Object, default: null },
@@ -70,7 +72,7 @@ export default {
             :class="classProp"
             @click="onClick"
         >
-            {{ exporting ? 'Building…' : 'Download STP model' }}
+            {{ exporting ? 'Building…' : (label ?? 'Download STP model') }}
         </button>
     </div>
 </template>

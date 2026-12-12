@@ -7,6 +7,8 @@ import { waitForMkf, updateEngineSettings } from 'WebSharedComponents/assets/js/
 
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: {
             type: String,
             default: '',
@@ -90,7 +92,7 @@ export default {
             :class="classProp"
             @click="onClick"
         >
-            {{includeHField? includeFringing? 'Download Winding 2D Section with H field' : 'Download Winding 2D Section with H field but no fringing' : 'Download Winding 2D Section'}}
+            {{ label ?? (includeHField? includeFringing? 'Download Winding 2D Section with H field' : 'Download Winding 2D Section with H field but no fringing' : 'Download Winding 2D Section') }}
         </button>
     </div>
 </template>

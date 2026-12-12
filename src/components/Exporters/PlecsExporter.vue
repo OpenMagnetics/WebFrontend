@@ -5,6 +5,8 @@ import { useTaskQueueStore } from '../../stores/taskQueue'
 <script>
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: {
             type: String,
             default: '',
@@ -61,7 +63,7 @@ export default {
             :class="classProp"
             @click="onClick"
         >
-            {{'Download magnetic subcircuit for PLECS'}}
+            {{ label ?? 'Download magnetic subcircuit for PLECS' }}
         </button>
     </div>
 </template>

@@ -7,6 +7,8 @@ import { useTaskQueueStore } from '../../stores/taskQueue'
 
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: {
             type: String,
             default: '',
@@ -100,7 +102,7 @@ export default {
             @click="onClick"
         >
             <i v-if="exported" class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>
-            {{isSymbol? 'Download magnetic symbol for LtSpice' : 'Download magnetic subcircuit for LtSpice'}}
+            {{ label ?? (isSymbol? 'Download magnetic symbol for LtSpice' : 'Download magnetic subcircuit for LtSpice') }}
         </button>
     </div>
 </template>

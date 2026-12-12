@@ -10,6 +10,8 @@ import { initMvbWorker, buildMagneticFemSTEP } from 'WebSharedComponents/assets/
 // It is slow (tens of seconds to minutes on a large winding), so the button says so while it runs.
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: { type: String, default: '' },
         magnetic: { type: Object, required: true },
         classProp: { type: String, default: 'btn-primary m-0 p-0' },
@@ -58,7 +60,7 @@ export default {
             :class="classProp"
             @click="onClick"
         >
-            {{ exporting ? 'Building FEM model… (slow)' : 'Download FEM STEP (gmsh / OMFEM)' }}
+            {{ exporting ? 'Building FEM model… (slow)' : (label ?? 'Download FEM STEP (gmsh / OMFEM)') }}
         </button>
         <p v-if="exportError" :data-cy="dataTestLabel + '-export-error'" class="text-danger small mt-2 mb-0">
             The FEM model could not be built: {{ exportError }}

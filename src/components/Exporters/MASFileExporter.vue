@@ -8,6 +8,8 @@ import { describeFailure } from 'WebSharedComponents/assets/js/noticeText.js'
 
 export default {
     props: {
+        // The button's text where the page already says what the file is (Release).
+        label: { type: String, default: null },
         dataTestLabel: {
             type: String,
             default: '',
@@ -92,7 +94,7 @@ export default {
             :class="classProp"
             @click="onClick"
         >
-            {{includeInputs? 'Download MAS file with excitations and results' : 'Download MAS file only with magnetic'}}
+            {{ label ?? (includeInputs? 'Download MAS file with excitations and results' : 'Download MAS file only with magnetic') }}
         </button>
         <p v-if="exportError" v-tooltip="exportErrorDetail" :data-cy="dataTestLabel + '-export-error'" class="text-danger small mt-2 mb-0">
             The MAS file was not downloaded: {{ exportError }}
