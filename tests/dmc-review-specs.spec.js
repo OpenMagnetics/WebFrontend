@@ -98,7 +98,7 @@ test('DMC-REVIEW-2: changing the wiring technology of a wound DMC resets it to t
         wiringTechnology: 'printed',
         coreName: 'DummyCore',
         turnsDescription: null,
-        windings: [{ name: 'Primary', isolationSide: 'primary' }],
+        windings: [{ name: 'Winding 1', isolationSide: 'primary' }],
     });
     expect(errors).toEqual([]);
 });

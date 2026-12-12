@@ -249,7 +249,7 @@ export default {
                         // first winding of a new design starts. A bare {name} is not a MAS
                         // winding; it only worked where checkAndFixMas repaired it later.
                         newElementsCoil.push({
-                            name: toTitleCase(isolationSideOrdered[i]),
+                            name: 'Winding ' + (i + 1),
                             numberTurns: 1,
                             numberParallels: 1,
                             isolationSide: isolationSideOrdered[i].toLowerCase(),
@@ -412,7 +412,8 @@ export default {
 
                     <ArrayDimensionWithTolerance class="border-bottom-1 border-solid border-300 py-2"
                         :style = "$styleStore.designRequirements.inputBorderColor"
-                        v-if="!masStore.hasMirroredWindings && masStore.mas.inputs.designRequirements.turnsRatios != null && masStore.mas.inputs.designRequirements.turnsRatios.length > 0"
+                        v-if="!masStore.hasMirroredWindings && masStore.mas.inputs.designRequirements.turnsRatios != null"
+                        :referenceWinding="true"
                         :name="'turnsRatios'"
                         :dataTestLabel="dataTestLabel + '-TurnsRatios'"
                         :defaultField="'nominal'"

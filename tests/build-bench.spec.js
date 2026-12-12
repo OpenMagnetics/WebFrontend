@@ -416,7 +416,7 @@ test.describe('Build bench', () => {
         await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
         await expect(page.locator(`[data-cy="${MB}-NumberWindings-select"]`)).toBeVisible({ timeout: 30000 });
         await pickOption(page, `${MB}-NumberWindings`, '2');
-        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription.map((w) => w.name).join(',')`), { timeout: 30000 }).toBe('Primary,Secondary');
+        await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription.map((w) => w.name).join(',')`), { timeout: 30000 }).toBe('Winding 1,Winding 2');
         const inputs = await page.evaluate(`JSON.parse(JSON.stringify(${store('mas')}.mas.inputs))`);
         expect(inputs.designRequirements.turnsRatios.length).toBe(1);
         for (const operatingPoint of inputs.operatingPoints) {
@@ -425,7 +425,7 @@ test.describe('Build bench', () => {
             // store seeds it after the windings change.
             expect(operatingPoint.excitationsPerWinding[1], 'the new winding has an excitation of its own').not.toBeNull();
         }
-        await expect(page.locator(`[data-cy="${MB}-Bench-node-windings"]`)).toContainText('Secondary');
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-windings"]`)).toContainText('Winding 2');
         expectNoConsoleErrors(errors);
     });
 

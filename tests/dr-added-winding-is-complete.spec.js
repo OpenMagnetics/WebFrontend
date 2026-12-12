@@ -23,7 +23,7 @@ test('DR-WIND-1: a winding added with Number Windings has every field of a windi
 
   const coil = await windings(page);
   expect(coil.length, 'three windings').toBe(3);
-  expect(coil.map((winding) => winding.name)).toEqual(['Primary', 'Secondary', 'Tertiary']);
+  expect(coil.map((winding) => winding.name)).toEqual(['Winding 1', 'Winding 2', 'Winding 3']);
   for (const winding of coil.slice(1)) {
     expect(Object.keys(winding).sort(), `${winding.name} is a complete winding`)
       .toEqual(['isolationSide', 'name', 'numberParallels', 'numberTurns', 'wire']);
