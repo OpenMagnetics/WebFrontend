@@ -403,7 +403,7 @@ export default {
     <template #outputs>
       <PairOfDimensions
         :names="['voltage', 'current']"
-        :replaceTitle="['Vout', 'Iout']"
+        :replaceTitle="['Voltage', 'Current']"
         :units="['V', 'A']"
         :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
         :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"

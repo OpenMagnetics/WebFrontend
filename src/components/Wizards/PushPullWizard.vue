@@ -16,6 +16,7 @@ import KhDiagnosticsPanel from './KhDiagnosticsPanel.vue'
 import CompactVoltageInput from './CompactVoltageInput.vue'
 import { khDesiredDutyCycle, dutyCycleWithoutInputVoltageMessage } from 'WebSharedComponents/assets/js/kirchhoffRuntime'
 import { tooltipsConverterWizards, dropdownLabelsConverterWizards } from 'WebSharedComponents/assets/js/texts'
+import { windingNamesFromEngine } from 'WebSharedComponents/assets/js/windingNames'
 </script>
 
 <script>
@@ -155,9 +156,11 @@ export default {
       // Names MUST match what MKF emits (see PushPull.cpp:957-965):
       // "Primary Half 1" / "Primary Half 2" and "Secondary N Half 1" /
       // "Secondary N Half 2".
+      // renamed as kirchhoffRuntime does (windingNamesFromEngine).
+      const names = windingNamesFromEngine(this.localData.outputsParameters.flatMap((_, i) => [`Secondary ${i} Half 1`, `Secondary ${i} Half 2`]));
       const groups = [['Primary Half 1', 'Primary Half 2']];
-      for (let i = 0; i < this.localData.outputsParameters.length; i++) {
-        groups.push([`Secondary ${i} Half 1`, `Secondary ${i} Half 2`]);
+      for (let i = 0; i < names.length; i += 2) {
+        groups.push([names[i], names[i + 1]]);
       }
       return groups;
     },
@@ -428,11 +431,11 @@ export default {
 
     <template #outputs>
       <div class="mb-3">
-        <ElementFromList :name="'numberOutputs'" :tooltip="tooltipsConverterWizards['numberOutputs']" :replaceTitle="'Number of Outputs'"
+        <ElementFromList :name="'numberOutputs'" :tooltip="tooltipsConverterWizards['numberOutputs']" :replaceTitle="'Number of outputs'"
           :dataTestLabel="dataTestLabel + '-NumberOutputs'"
           :options="Array.from({length: 10}, (_, i) => i + 1)"
           :titleSameRow="true" v-model="localData"
-          :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
+          :labelWidthProportionClass="'col-7'" :valueWidthProportionClass="'col-5'"
           :valueFontSize="$styleStore.wizard.inputFontSize"
           :labelFontSize="$styleStore.wizard.inputLabelFontSize"
           :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
@@ -444,7 +447,7 @@ export default {
         <template v-if="localData.designLevel == 'I know the design I want'">
           <PairOfDimensions
             :names="['voltage', 'current']"
-            :replaceTitle="['Volt.', 'Curr.']"
+            :replaceTitle="['Voltage', 'Current']"
             :units="['V', 'A']"
             :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
             :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"
@@ -472,7 +475,7 @@ export default {
         </template>
         <PairOfDimensions v-else
           :names="['voltage', 'current']"
-          :replaceTitle="['V', 'I']"
+          :replaceTitle="['Voltage', 'Current']"
           :units="['V', 'A']"
           :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
           :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"

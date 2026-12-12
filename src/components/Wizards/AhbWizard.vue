@@ -10,6 +10,7 @@ import ConverterWizardBase from './ConverterWizardBase.vue'
 import KhDiagnosticsPanel from './KhDiagnosticsPanel.vue'
 import CompactVoltageInput from './CompactVoltageInput.vue'
 import { tooltipsConverterWizards, dropdownLabelsConverterWizards } from 'WebSharedComponents/assets/js/texts'
+import { windingNamesFromEngine } from 'WebSharedComponents/assets/js/windingNames'
 </script>
 
 <script>
@@ -134,9 +135,9 @@ export default {
       // functionalDescription[i].woundWith in setupMasStore. The names
       // here MUST match the excitation labels emitted by the C++
       // backend (process_operating_point_for_input_voltage):
-      //   "Secondary 0a" / "Secondary 0b" for CT.
+      //   "Secondary 0a" / "Secondary 0b" for CT, renamed as kirchhoffRuntime does.
       if (this.localData.rectifierType === 'centerTapped') {
-        return [['Secondary 0a', 'Secondary 0b']];
+        return [windingNamesFromEngine(['Secondary 0a', 'Secondary 0b'])];
       }
       return [];
     },

@@ -509,11 +509,11 @@ export default {
 
     <template #outputs>
       <div class="mb-3">
-        <ElementFromList :name="'numberOutputs'" :tooltip="tooltipsConverterWizards['numberOutputs']" :replaceTitle="'Number of Outputs'"
+        <ElementFromList :name="'numberOutputs'" :tooltip="tooltipsConverterWizards['numberOutputs']" :replaceTitle="'Number of outputs'"
           :dataTestLabel="dataTestLabel + '-NumberOutputs'"
           :options="Array.from({length: 10}, (_, i) => i + 1)"
           :titleSameRow="true" v-model="localData"
-          :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
+          :labelWidthProportionClass="'col-7'" :valueWidthProportionClass="'col-5'"
           :valueFontSize="$styleStore.wizard.inputFontSize"
           :labelFontSize="$styleStore.wizard.inputLabelFontSize"
           :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
@@ -525,7 +525,7 @@ export default {
         <template v-if="localData.designLevel == 'I know the design I want'">
           <PairOfDimensions
             :names="['voltage', 'current']"
-            :replaceTitle="['Volt.', 'Curr.']"
+            :replaceTitle="['Voltage', 'Current']"
             :units="['V', 'A']"
             :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
             :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"
@@ -554,7 +554,7 @@ export default {
         </template>
         <PairOfDimensions v-else
           :names="['voltage', 'current']"
-          :replaceTitle="['Volt.', 'Curr.']"
+          :replaceTitle="['Voltage', 'Current']"
           :units="['V', 'A']"
           :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
           :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"

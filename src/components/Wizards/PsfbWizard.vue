@@ -279,7 +279,7 @@ export default {
           <PairOfDimensions
             :names="['voltage', 'current']"
             :dataTestLabel="dataTestLabel + '-OutputsParameters-' + index"
-            :replaceTitle="['Volt.', 'Curr.']"
+            :replaceTitle="['Voltage', 'Current']"
             :units="['V', 'A']"
             :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
             :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"
@@ -306,7 +306,7 @@ export default {
         <PairOfDimensions v-else
           :names="['voltage', 'current']"
           :dataTestLabel="dataTestLabel + '-OutputsParameters-' + index"
-          :replaceTitle="['Volt.', 'Curr.']"
+          :replaceTitle="['Voltage', 'Current']"
           :units="['V', 'A']"
           :mins="[minimumMaximumScalePerParameter['voltage']['min'], minimumMaximumScalePerParameter['current']['min']]"
           :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['current']['max']]"

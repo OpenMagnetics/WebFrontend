@@ -5,6 +5,7 @@ import { useTaskQueueStore } from '../../stores/taskQueue'
 import { useWizardInputsStore } from '../../stores/wizardInputs'
 import { useAdviseCacheStore } from '../../stores/adviseCache'
 import { toTitleCase } from 'WebSharedComponents/assets/js/utils.js'
+import { windingNamesFromEngine } from 'WebSharedComponents/assets/js/windingNames'
 /**
  * ConverterWizardBase - Base layout + common logic for all converter wizards.
  * Child wizards access common methods via this.$refs.base.methodName().
@@ -887,7 +888,12 @@ export default {
         ops = await this.processSimulatedOperatingPoints(ops, wi.taskQueueStore || this.$taskQueueStore);
         const coilNames = wi.masStore.mas.magnetic.coil.functionalDescription.map((winding) => winding.name);
         const newNames = ops[0].excitationsPerWinding.map((excitation) => excitation.name);
-        if (JSON.stringify(coilNames) !== JSON.stringify(newNames)) {
+        // A design handed off before ABT #3580 still has the engine's names ("Secondary 0"): the same
+        // windings. It keeps them, and the new excitations take them.
+        if (JSON.stringify(windingNamesFromEngine(coilNames)) === JSON.stringify(newNames)) {
+          ops = ops.map((op) => ({ ...op, excitationsPerWinding: op.excitationsPerWinding.map((excitation, index) => ({ ...excitation, name: coilNames[index] })) }));
+        }
+        else {
           throw new Error(`The design has the windings ${coilNames.join(', ')}, but these inputs give `
             + `${newNames.join(', ')}. Use "Design Magnetic" to start a new design from them.`);
         }
@@ -1687,6 +1693,13 @@ export default {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+/* An output's voltage and current share one row: the name keeps its longest word whole and the number gets the
+   rest (ABT #3580: "Voltage" broke into "Voltag / e"). */
+.wizard-container .pod-dim .dim-label {
+  flex: 0 0 min-content;
+  max-width: none;
+  overflow-wrap: normal;
 }
 
 .wizard-container { max-width: 1800px; margin: 0 auto; }

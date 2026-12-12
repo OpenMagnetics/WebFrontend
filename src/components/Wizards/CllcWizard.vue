@@ -438,7 +438,7 @@ export default {
         <PairOfDimensions
           :names="['voltage', 'power']"
           :dataTestLabel="dataTestLabel + '-OutputsParameters'"
-          :replaceTitle="['Vout', 'Pout']"
+          :replaceTitle="['Voltage', 'Power']"
           :units="['V', 'W']"
           :mins="[minimumMaximumScalePerParameter['voltage']['min'], 1]"
           :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['power']['max']]"

@@ -454,13 +454,13 @@ export default {
 
     <template #outputs>
       <div class="mb-2">
-        <ElementFromList :name="'numberOutputs'" :tooltip="tooltipsConverterWizards['numberOutputs']" :replaceTitle="'Number of Outputs'" :options="Array.from({length: 10}, (_, i) => i + 1)" :titleSameRow="true" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateNumberOutputs" :dataTestLabel="dataTestLabel + '-NumberOutputs'" />
+        <ElementFromList :name="'numberOutputs'" :tooltip="tooltipsConverterWizards['numberOutputs']" :replaceTitle="'Number of outputs'" :options="Array.from({length: 10}, (_, i) => i + 1)" :titleSameRow="true" v-model="localData" :labelWidthProportionClass="'col-7'" :valueWidthProportionClass="'col-5'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateNumberOutputs" :dataTestLabel="dataTestLabel + '-NumberOutputs'" />
       </div>
       <div v-for="(datum, index) in localData.outputsParameters" :key="'llc-output-' + index" class="mb-2">
         <PairOfDimensions
           :names="['voltage', 'power']"
           :dataTestLabel="dataTestLabel + '-OutputsParameters-' + index"
-          :replaceTitle="['V' + (index + 1), 'P' + (index + 1)]"
+          :replaceTitle="['Voltage ' + (index + 1), 'Power ' + (index + 1)]"
           :units="['V', 'W']"
           :mins="[minimumMaximumScalePerParameter['voltage']['min'], 1]"
           :maxs="[minimumMaximumScalePerParameter['voltage']['max'], minimumMaximumScalePerParameter['power']['max']]"

@@ -80,7 +80,7 @@ export function useConverterWaveforms() {
             const excitations = op.excitationsPerWinding || [];
             for (let windingIdx = 0; windingIdx < excitations.length; windingIdx++) {
                 const excitation = excitations[windingIdx];
-                const windingLabel = windingIdx === 0 ? 'Primary' : `Secondary ${windingIdx}`;
+                const windingLabel = excitation.name ?? `Winding ${windingIdx + 1}`;
                 
                 if (excitation.voltage?.waveform?.time && excitation.voltage?.waveform?.data) {
                     const { time, data } = repeatWaveformForPeriods(
