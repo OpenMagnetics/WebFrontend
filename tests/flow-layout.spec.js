@@ -6,9 +6,10 @@
  *            floating-point leftovers, and the manufacturing rules' text keeps a readable width.
  * FLOWLAY-2: a value rounded for display prints at most the decimals it was rounded to (imports the source module, so
  *            it needs the dev server).
+ * FLOWLAY-3: the header is one line, 56 px high, on every stage from 1200 px up, and nothing in it overlaps (ABT #3582).
  */
 import { test, expect } from './_coverage.js';
-import { openWizardInSpecify, designMagneticToBench, adviseOnBench, goToStage } from './utils/designFlow.js';
+import { openDesignFlow, openWizardInSpecify, designMagneticToBench, adviseOnBench, goToStage } from './utils/designFlow.js';
 import { getWizard, runAnalytical } from './utils/index.js';
 import { BENCH, benchLayout, resultsStrip } from './utils/flowDriver.js';
 
@@ -66,4 +67,25 @@ test.describe('Design flow layout', () => {
         });
         expect(shown.map(String)).toEqual(['2.417', '56.599', '52.904']);
     });
+
+    for (const width of [1200, 1280, 1500, 1920]) {
+        test(`FLOWLAY-3: the header keeps its height on every stage at ${width} px`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await openDesignFlow(page);
+            for (const stage of ['specify', 'explore', 'build', 'verify', 'release']) {
+                await goToStage(page, stage);
+                const header = await page.locator('#header_wrapper').evaluate((bar) => {
+                    const parts = [...bar.querySelectorAll('button, a')].filter((part) => part.offsetParent != null && part.closest('.dropdown-menu') == null)
+                        .map((part) => ({ name: part.innerText.trim() || part.dataset.cy, box: part.getBoundingClientRect() })).sort((a, b) => a.box.left - b.box.left);
+                    return {
+                        height: bar.getBoundingClientRect().height,
+                        overlaps: parts.slice(1).filter((part, i) => part.box.left < parts[i].box.right - 1).map((part) => part.name),
+                        outside: parts.filter((part) => part.box.right > innerWidth || part.box.bottom > bar.getBoundingClientRect().bottom || part.box.top < 0).map((part) => part.name),
+                    };
+                });
+                expect(header, stage).toEqual({ height: 56, overlaps: [], outside: [] });
+            }
+            await page.screenshot({ path: test.info().outputPath('header.png'), clip: { x: 0, y: 0, width, height: 160 } });
+        });
+    }
 });

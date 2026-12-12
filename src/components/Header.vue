@@ -9,7 +9,7 @@ import { defineAsyncComponent } from "vue";
 import { useElementVisibility  } from '@vueuse/core'
 import { ref } from 'vue'
 import { startTourForContext } from '../tours'
-import { designFlow, DesignFlow } from '../assets/js/designFlow.js'
+import { designFlow, DesignFlow, FLOW_STAGE_ROUTES } from '../assets/js/designFlow.js'
 import FlowHistoryControls from './FlowHistoryControls.vue'
 import FlowDesignMenus from './FlowDesignMenus.vue'
 // Opened only in the design flow: loaded when first shown, not with every page's header.
@@ -335,7 +335,7 @@ export default {
 
 <template>
     <!-- Fixed, so print would repeat it over the top of every page of the datasheet. -->
-    <nav class="navbar navbar-expand-xl mb-1 om-header d-print-none" id="header_wrapper">
+    <nav class="navbar navbar-expand-xl mb-1 om-header d-print-none" :class="{ 'om-header-flow': designFlow === DesignFlow.Bench }" id="header_wrapper">
         <div class="container-fluid">
             <button
                 data-cy="Header-logo-home-link"
@@ -504,7 +504,8 @@ export default {
                         <button type="button" class="btn btn-sm btn-outline-secondary" title="Settings" aria-label="Settings" data-cy="Header-settings-button" @click="flowSettingsVisible = true"><i class="pi pi-cog"></i></button>
                         <MagneticBuilderSettings v-model:visible="flowSettingsVisible" dataTestLabel="Header" modalName="Header-SettingsModal" />
                     </li>
-                    <li v-if="designFlow === DesignFlow.Bench && $route.name != 'BuildBench'" class="nav-item">
+                    <!-- The stages have their own bar, whose Build is this link. -->
+                    <li v-if="designFlow === DesignFlow.Bench && !FLOW_STAGE_ROUTES.includes($route.name)" class="nav-item">
                         <button
                             data-cy="Header-build-bench-link"
                             :class="headerTogglerIsVisible? 'w-100' : 'mx-1' "
@@ -794,6 +795,72 @@ export default {
         font-size: 1.05rem;
     }
     .om-header .navbar-brand { font-size: 1.25rem !important; }
+
+    /* The design flow's header: one line, the same height on every stage, so the stage bar under it never moves
+       (ABT #3582). Narrower than this it is the folded menu. */
+    @media (min-width: 1200px) {
+        .om-header-flow {
+            height: 56px;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+        .om-header-flow .om-logo {
+            height: 36px;
+        }
+        .om-header-flow .navbar-nav {
+            align-items: center;
+        }
+        .om-header-flow .navbar-nav > .nav-item + .nav-item,
+        .om-header-flow .navbar-nav.ms-auto > .nav-item + .nav-item {
+            margin-left: 0;
+        }
+        .om-header-flow .navbar-nav > .nav-item > .nav-link,
+        .om-header-flow .navbar-nav > .nav-item > .nav-item > .nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            width: auto !important;
+            margin: 0 !important;
+            padding: 0.3rem 0.5rem !important;
+            font-size: 0.875rem !important;
+            white-space: nowrap;
+        }
+        .om-header-flow .navbar-nav > .nav-item > .nav-link i,
+        .om-header-flow .navbar-nav > .nav-item > .nav-item > .nav-link i {
+            margin: 0 !important;
+        }
+        .om-header-flow .om-nav-btn,
+        .om-header-flow .om-help-btn,
+        .om-header-flow .om-donate-btn,
+        .om-header-flow .om-bug-btn,
+        .om-header-flow .om-github-btn {
+            background: transparent !important;
+            border-color: transparent !important;
+        }
+        .om-header-flow .om-load-btn {
+            color: var(--p-white) !important;
+            background: transparent !important;
+            border-color: var(--p-gray-700) !important;
+            border-radius: 5px !important;
+        }
+    }
+
+    /* On small desktops the words stay and their pictures go; a long account name is shortened. */
+    @media (min-width: 1200px) and (max-width: 1399.98px) {
+        .om-header-flow .navbar-nav > .nav-item > .nav-link,
+        .om-header-flow .navbar-nav > .nav-item > .nav-item > .nav-link {
+            padding: 0.3rem 0.35rem !important;
+        }
+        .om-header-flow .nav-link:not(.om-github-btn) > i:not(.pi-exclamation-triangle) {
+            display: none;
+        }
+        .om-header-flow .navbar-nav > .nav-item > .om-account-btn {
+            display: inline-block;
+            max-width: 7rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
 
     /* Brand text — gradient teal, modern tracking */
     .om-header .navbar-brand {

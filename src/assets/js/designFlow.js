@@ -36,3 +36,6 @@ export function toggleDesignFlow() {
 }
 
 export const isBench = () => designFlow.value === DesignFlow.Bench;
+
+/** The routes of the five stages: the pages that carry the stage bar. */
+export const FLOW_STAGE_ROUTES = Object.freeze(['SpecifyStage', 'ExploreStage', 'BuildBench', 'VerifyStage', 'ReleaseStage']);
