@@ -3,6 +3,8 @@
  *
  * EXP-3: two adviser candidates compared with the numbers each was simulated with, the difference of the second
  *        from the first, and "Open in Build" puts that candidate on the bench.
+ * EXP-4: the candidates are a table with each one's own simulated losses and box; changed preferences say the table
+ *        is for the ones before; "Open in Build" puts that candidate on the bench (ABT #3582).
  */
 import { test, expect } from '../_coverage.js';
 import { switchDesignFlow } from '../utils/designFlow.js';
@@ -51,5 +53,40 @@ test.describe('Explore stage, candidates', () => {
         await page.locator('[data-cy="Explore-compare-open-1"]').click();
         await expect(page).toHaveURL(/\/build$/);
         expect(await page.evaluate(`JSON.stringify(${store('mas')}.mas.magnetic.core.functionalDescription.shape)`)).toBe(second);
+    });
+
+    test('EXP-4: the candidates are a table, and Open in Build puts one on the bench @heavy', async ({ page }) => {
+        await page.setViewportSize({ width: 1500, height: 900 });
+        await buckDesign(page);
+        await page.locator('[data-cy="DesignFlow-stage-explore"]').click();
+        await expect(page.locator('[data-cy="MagneticBuilder-MagneticAdviser-no-candidates"]')).toContainText('No candidates yet');
+        const found = await runMagneticAdviser(page, { timeoutMs: 300000 });
+        expect(found).toBeGreaterThan(1);
+        const rows = page.locator('[data-cy^="MagneticBuilder-MagneticAdviser-candidate-"]');
+        await expect(rows).toHaveCount(found);
+        const expected = await page.evaluate(`${store('adviseCache')}.currentMasAdvises.map(({ mas }) => mas.outputs[0].coreLosses.coreLosses + mas.outputs[0].windingLosses.windingLosses)`);
+        for (const [i, losses] of expected.entries()) {
+            const [value, unit] = (await rows.nth(i).locator('td').nth(2).innerText()).split(' ');
+            expect(Number(value) * { W: 1, mW: 1e-3 }[unit], `total losses of candidate ${i + 1}`).toBeCloseTo(losses, 3);
+            await expect(rows.nth(i).locator('td').nth(4)).toHaveText(/^[\d.]+ × [\d.]+ × [\d.]+ mm$/, { timeout: 60000 });
+        }
+        await page.screenshot({ path: test.info().outputPath('explore.png') });
+
+        const scores = await page.evaluate(`${store('adviseCache')}.currentMasAdvises.map((advise) => advise.weightedTotalScoring)`);
+        expect(scores, 'best first').toEqual([...scores].sort((a, b) => b - a));
+        const last = found - 1;
+        const core = await page.evaluate(`JSON.stringify(${store('adviseCache')}.currentMasAdvises[${last}].mas.magnetic.core.functionalDescription.shape)`);
+        await page.locator(`[data-cy="MagneticBuilder-MagneticAdviser-advise-${last}-select-button"]`).click();
+        await expect(page).toHaveURL(/\/build$/);
+        expect(await page.evaluate(`JSON.stringify(${store('mas')}.mas.magnetic.core.functionalDescription.shape)`)).toBe(core);
+
+        // Back in Explore the candidates are still there; another preference makes them the answer to the one before.
+        await page.locator('[data-cy="DesignFlow-stage-explore"]').click();
+        await expect(rows).toHaveCount(found);
+        const open = page.locator('[data-cy="MagneticBuilder-MagneticAdviser-advise-0-select-button"]');
+        await expect(open).toBeEnabled();
+        await page.getByRole('slider', { name: 'Size' }).press('ArrowRight');
+        await expect(page.getByText('These are for the preferences before')).toBeVisible();
+        await expect(open).toBeDisabled();
     });
 });

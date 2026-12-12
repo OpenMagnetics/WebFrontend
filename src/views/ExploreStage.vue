@@ -185,7 +185,7 @@ export default {
                 No design is open: start one in Specify, then look at candidates here.
             </p>
             <template v-else>
-                <MagneticAdviser v-if="view === ExploreView.Candidates" dataTestLabel="MagneticBuilder-MagneticAdviser" />
+                <MagneticAdviser v-if="view === ExploreView.Candidates" dataTestLabel="MagneticBuilder-MagneticAdviser" asStage />
 
                 <section v-else-if="view === ExploreView.Compare" class="explore-compare" data-cy="Explore-compare">
                     <p v-if="candidates.length < 2" class="explore-note" data-cy="Explore-compare-empty">

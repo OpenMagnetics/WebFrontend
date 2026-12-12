@@ -9,6 +9,7 @@ import { engineAbortMessage } from 'WebSharedComponents/assets/js/mkfRuntime'
 import { magneticAdviserWeights } from 'WebSharedComponents/assets/js/defaults.js'
 import Advise from './MagneticAdviser/Advise.vue'
 import AdviseDetails from './MagneticAdviser/AdviseDetails.vue'
+import CandidatesTable from './MagneticAdviser/CandidatesTable.vue'
 import { kirchhoffHandoff, sendMagneticToKirchhoff, sendMagneticListToKirchhoff, masIsBuildable } from '/src/composables/kirchhoffHandoff'
 </script>
 
@@ -40,6 +41,11 @@ export default {
         loadingGif: {
             type: String,
             default: "/images/loading.gif",
+        },
+        /** The Explore stage's layout (ABT #3582): the same adviser, its candidates in a table. */
+        asStage: {
+            type: Boolean,
+            default: false,
         },
     },
     data() {
@@ -273,6 +279,10 @@ export default {
             // Navigate back to magneticBuilder
             this.$stateStore.getCurrentToolState().subsection = 'magneticBuilder';
         },
+        openCandidate(index) {
+            this.selectedMas(index);
+            this.loadAndGoToBuilder();
+        },
         goBackToBuilder() {
             // Go back to magneticBuilder without selecting any new design
             this.$stateStore.getCurrentToolState().subsection = 'magneticBuilder';
@@ -296,7 +306,60 @@ export default {
 
 <template>
     <AdviseDetails v-if="detailMas" v-model:visible="adviseDetailsVisible" :modelValue="detailMas"/>
-    <div class="container-fluid py-3">
+    <div v-if="asStage" class="adviser-stage">
+        <aside class="adviser-stage-side">
+            <h2>What matters most</h2>
+            <label v-for="(value, key) in $settingsStore.magneticAdviserSettings.weights" :key="key" class="adviser-stage-knob">
+                <span>{{ key === 'Dimensions' ? 'Size' : titledFilters[key] }}<b>{{ removeTrailingZeroes(value) }} %</b></span>
+                <Slider
+                    v-model="$settingsStore.magneticAdviserSettings.weights[key]"
+                    :disabled="loading"
+                    class="slider-primary"
+                    :height="6"
+                    :min="10"
+                    :max="80"
+                    :step="10"
+                    :tooltips="false"
+                    :aria="{ 'aria-label': key === 'Dimensions' ? 'Size' : titledFilters[key] }"
+                    @change="changedSliderValue(key, $event)"
+                />
+            </label>
+            <label class="adviser-stage-knob">
+                <span>Candidates to show<b>{{ $settingsStore.magneticAdviserSettings.maximumNumberResults }}</b></span>
+                <Slider
+                    v-model="$settingsStore.magneticAdviserSettings.maximumNumberResults"
+                    :disabled="loading"
+                    class="slider-primary"
+                    :height="6"
+                    :min="2"
+                    :max="20"
+                    :step="1"
+                    :tooltips="false"
+                    :aria="{ 'aria-label': 'Candidates to show' }"
+                />
+            </label>
+            <button type="button" class="explore-button explore-button-main" :disabled="loading" :data-cy="dataTestLabel + '-calculate-mas-advises-button'" @click="calculateAdvises">Find candidates</button>
+        </aside>
+        <section class="adviser-stage-results">
+            <p v-if="loading" class="adviser-stage-note" role="status" data-cy="magneticAdviser-loading"><i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>Looking for candidates. This can take some minutes.</p>
+            <template v-else>
+                <p v-if="adviserError" class="adviser-stage-note adviser-stage-error" role="alert" :data-cy="dataTestLabel + '-adviser-error'">{{ adviserError }}</p>
+                <p v-if="droppedInvalidAdvises > 0" class="adviser-stage-note" :data-cy="dataTestLabel + '-dropped-invalid-advises'">{{ droppedInvalidAdvises }} more could not be wound as designed, so {{ droppedInvalidAdvises > 1 ? 'they are' : 'it is' }} not shown.</p>
+                <CandidatesTable
+                    v-if="!adviseCacheStore.noMasAdvises()"
+                    :advises="adviseCacheStore.currentMasAdvises"
+                    :current="dataUptoDate"
+                    :kirchhoffActive="kirchhoffActive"
+                    :dataTestLabel="dataTestLabel"
+                    @open="openCandidate"
+                    @details="showDetails"
+                    @sendToKirchhoff="sendAdviseToKirchhoff"
+                />
+                <p v-else-if="!adviserError" class="adviser-stage-note" :data-cy="dataTestLabel + '-no-candidates'">{{ dataUptoDate ? 'The adviser found no design that meets the requirements. Relax the requirements in Specify, or the adviser settings, and find candidates again.' : 'No candidates yet. Set what matters most, then Find candidates.' }}</p>
+            </template>
+        </section>
+    </div>
+    <div v-else class="container-fluid py-3">
         <div class="row g-3">
             <!-- Sidebar Panel -->
             <aside class="col-12 lg:col-3">
@@ -452,6 +515,44 @@ export default {
 </template>
 
 <style scoped>
+.adviser-stage {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 1.5rem;
+    padding-top: 0.5rem;
+}
+@media (max-width: 991.98px) {
+    .adviser-stage {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.adviser-stage h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0 0 0.75rem;
+}
+.adviser-stage-knob {
+    display: block;
+    margin-bottom: 1.1rem;
+    font-size: 0.875rem;
+}
+.adviser-stage-knob > span {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+.adviser-stage-knob b {
+    font-weight: 400;
+}
+.adviser-stage-note {
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+    color: var(--p-gray-500);
+}
+.adviser-stage-error {
+    color: var(--p-danger);
+}
+
 /* Slider styling */
 .slider-primary {
     --slider-connect-bg: var(--p-primary);
