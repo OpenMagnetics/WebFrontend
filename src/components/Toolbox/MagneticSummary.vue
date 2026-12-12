@@ -29,6 +29,7 @@ const connectionTypeLabels = {
     tht: 'THT pin',
     pcbPad: 'PCB pad',
     chassis: 'Chassis',
+    junction: 'Junction',
 };
 
 export default {
