@@ -334,7 +334,8 @@ export default {
 </script>
 
 <template>
-    <nav class="navbar navbar-expand-xl mb-1 om-header" id="header_wrapper">
+    <!-- Fixed, so print would repeat it over the top of every page of the datasheet. -->
+    <nav class="navbar navbar-expand-xl mb-1 om-header d-print-none" id="header_wrapper">
         <div class="container-fluid">
             <button
                 data-cy="Header-logo-home-link"

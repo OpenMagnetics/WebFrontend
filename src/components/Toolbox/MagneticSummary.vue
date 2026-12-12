@@ -9,6 +9,7 @@ import CoilExporter from '../Exporters/CoilExporter.vue'
 import MASExporter from '../Exporters/MASExporter.vue'
 import CircuitSimulatorsExporter from '../Exporters/CircuitSimulatorsExporter.vue'
 import { recordDesign } from 'WebSharedComponents/assets/js/telemetry.js'
+import { drawCoilSchematic, resolveConnectionEnds } from 'WebSharedComponents/assets/js/coilSchematic.js'
 // The builder's analyze_results call and its description of a core held at a data limit, so the
 // summary states what Core Info and Coil Info state.
 import { useTaskQueueStore as useMagneticBuilderTaskQueueStore } from '/MagneticBuilder/src/stores/taskQueue'
@@ -19,6 +20,7 @@ import { useModelSettingsStore } from '/MagneticBuilder/src/stores/modelSettings
 
 <script>
 // MAS connectionType values as the summary prints them.
+const connectionEndLabels = { start: 'Start of', finish: 'End of', tap: 'Tap of' };
 const connectionTypeLabels = {
     pin: 'Pin',
     screw: 'Screw',
@@ -639,31 +641,38 @@ export default {
         windingTerminations() {
             const windings = this.mas?.magnetic?.coil?.functionalDescription || [];
             // One step per connection, grouped by winding (in functionalDescription
-            // order): "Start of"/"End of" <winding> to <type> <pin>, e.g. "Start of Primary to Pin 3".
+            // order): "Start of"/"End of"/"Tap of" <winding> to <type> <pin>, e.g.
+            // "Start of Primary to Pin 3". The end is the one the schematic draws; one that cannot be known is said.
             const result = [];
             windings.forEach((winding, index) => {
                 const name = toTitleCase(winding.name?.toLowerCase() || `Winding ${index + 1}`);
                 const connections = winding?.connections || [];
+                const { ends } = resolveConnectionEnds(connections);
                 connections.forEach((c, ci) => {
                     // Show only what the connection states: a missing type or pin is said, never invented.
                     const type = c.type == null ? 'connection of unstated type' : (connectionTypeLabels[c.type] ?? c.type);
                     const pin = (c.pinName != null && c.pinName !== '') ? c.pinName : '(pin not stated)';
-                    // Connections are ordered start-then-finish: the first is the
-                    // winding's start lead, the last is its end lead.
-                    let prefix = '';
-                    if (ci === 0) {
-                        prefix = 'Start of ';
-                    } else if (ci === connections.length - 1) {
-                        prefix = 'End of ';
-                    }
                     result.push({
                         step: result.length + 1,
-                        description: `${prefix}${name} to ${type} ${pin}`,
+                        description: `${connectionEndLabels[ends[ci]] ?? 'Unstated end of'} ${name} to ${type} ${pin}`,
                         icon: 'bi-plug-fill'
                     });
                 });
             });
             return result;
+        },
+        // The coil's electrical schematic: { svg, width, notes } as drawn, or { error } with the
+        // reason when the coil's data cannot be drawn truthfully.
+        coilSchematic() {
+            try {
+                const { svg, notes } = drawCoilSchematic(this.mas.magnetic.coil);
+                // One viewBox unit per pixel, so its 11-unit text matches the datasheet's 11 px.
+                const width = Number(svg.match(/viewBox="\S+ \S+ (\S+) \S+"/)[1]);
+                return { svg, width, notes };
+            } catch (error) {
+                console.error('[MagneticSummary] The coil schematic cannot be drawn:', error);
+                return { error: error.message.replace(/^coilSchematic: /, '') };
+            }
         },
         performanceData() {
             const data = [];
@@ -1338,7 +1347,7 @@ export default {
             </div>
 
             <!-- Winding Termination -->
-            <div class="section" v-if="isWoundMagnetic && windingTerminations.length > 0">
+            <div class="section" v-if="isWoundMagnetic && windingTerminations.length > 0" :data-cy="dataTestLabel + '-WindingTermination'">
                 <h3 class="section-title"><i class="pi pi-link"></i>Winding Termination</h3>
                 <div class="construction-steps">
                     <div v-for="step in windingTerminations" :key="step.step"
@@ -1350,6 +1359,19 @@ export default {
                         <div class="step-description">{{ step.description }}</div>
                     </div>
                 </div>
+            </div>
+
+            <!-- Schematic -->
+            <div class="section schematic-section" v-if="isWoundMagnetic" :data-cy="dataTestLabel + '-Schematic'">
+                <h3 class="section-title"><i class="pi pi-sitemap"></i>Schematic</h3>
+                <p v-if="coilSchematic.error" class="schematic-error" role="alert" :data-cy="dataTestLabel + '-Schematic-error'">
+                    The schematic cannot be drawn: {{ coilSchematic.error }}.
+                </p>
+                <template v-else>
+                    <!-- drawCoilSchematic escapes every name it takes from the MAS -->
+                    <div class="schematic-drawing" :style="{ maxWidth: coilSchematic.width + 'px' }" v-html="coilSchematic.svg"></div>
+                    <p v-for="note in coilSchematic.notes" :key="note.message" class="schematic-note" :data-cy="dataTestLabel + '-Schematic-note-' + note.code">{{ note.message }}</p>
+                </template>
             </div>
 
             <div class="document-footer">
@@ -1807,6 +1829,36 @@ export default {
     flex-shrink: 0;
 }
 
+/* Schematic */
+.schematic-section {
+    break-inside: avoid;
+}
+
+.schematic-drawing {
+    margin: 0 auto 8px;
+    color: var(--p-white);
+}
+
+.schematic-drawing :deep(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.schematic-note {
+    margin: 0 0 2px 0;
+    font-size: 10px;
+    font-style: italic;
+    color: rgba(var(--p-white-rgb), 0.65);
+}
+
+.schematic-error {
+    margin: 0;
+    font-weight: 600;
+    color: var(--p-danger);
+    overflow-wrap: anywhere;
+}
+
 /* Operating Point Excitation */
 .excitation-card {
     background: rgba(var(--p-primary-rgb), 0.05);
@@ -2017,10 +2069,13 @@ export default {
     }
     
     .data-table .param-name,
+    .schematic-note,
     .test-conditions {
         color: #495057;
     }
     
+    .schematic-drawing,
+    .schematic-error,
     .data-table .param-val {
         color: #212529;
     }
