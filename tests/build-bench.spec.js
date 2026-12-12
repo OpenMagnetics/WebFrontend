@@ -693,7 +693,6 @@ test.describe('Build bench', () => {
         await waitForIdle(page, { since: beforeLoad, quietMs: 3000, timeout: 180000, label: 'the loaded planar design' });
         await page.waitForFunction(`${store('state')}.loadingDesign === false`, null, { timeout: 15000 });
         const layerWidth = () => page.evaluate(`${store('mas')}.mas.magnetic.coil.layersDescription?.[0]?.dimensions[0] ?? null`);
-        const before = await layerWidth();
 
         // The builder waits before it winds a change; the switch comes first.
         const wait = await page.evaluate(`(() => {
@@ -703,11 +702,9 @@ test.describe('Build bench', () => {
             return wait;
         })()`);
         const distance = numberInput(page.locator('[data-cy$="-CoreToLayerDistance-container"]:visible').first());
-        const typed = Number(await distance.inputValue());
         await distance.fill('500');
         await distance.press('Tab');
         await expect.poll(layerWidth, 'the change is asked for and not wound yet').toBeNull();
-        console.log('BENCH-26 distance was', typed, 'layer width', before);
         await page.evaluate(`${store('settings')}.waitingTimeAfterChange = ${wait}`);
         await switchDesignFlow(page);
         await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible({ timeout: 120000 });

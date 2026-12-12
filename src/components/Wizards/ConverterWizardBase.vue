@@ -1534,8 +1534,8 @@ export default {
 
           <!-- Waveforms Card -->
           <div class="compact-card simulation-card" :class="'h-100'">
-            <div class="compact-header d-flex justify-content-between align-items-center">
-              <span><i class="pi pi-volume-up mr-1"></i>Waveforms</span>
+            <div class="compact-header d-flex flex-wrap justify-content-between align-items-center gap-1">
+              <span class="text-nowrap"><i class="pi pi-volume-up mr-1"></i>Waveforms</span>
               <div class="d-flex align-items-center gap-2">
                 <!-- Periods Selector -->
                 <div v-if="showPeriodsSelector" class="periods-selector">

@@ -1116,6 +1116,7 @@ export default {
 
 .op-card-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
     justify-content: flex-end;
 }
