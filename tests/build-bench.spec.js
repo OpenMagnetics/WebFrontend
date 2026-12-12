@@ -22,14 +22,21 @@
  * BENCH-21: an empty design is not simulated without an operating point; the results strip says to add one (ABT #3511).
  * BENCH-22: Simulate by hand waits for a wind on its way, so the results are the wound coil's (ABT #3499).
  * BENCH-23: a design put back (Undo) while the bench checks the one it opened with is kept (ABT #3499).
+ * BENCH-24: an Interleaving Order typed in the classic builder just before the switch is the one the bench winds (ABT #2998).
+ * BENCH-25: opening the bench keeps the coil's insulation between windings (ABT #2998).
+ * BENCH-26: a planar coil's insulation typed just before the switch is the one the bench winds (ABT #2998).
+ * BENCH-27: in a design whose core is picked by hand before its wires, no wind stays pending, so Simulate by hand
+ *          simulates (ABT #2998, #3499).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
  */
 import { test, expect } from './_coverage.js';
+import { loadMasFile } from './utils/flowDriver.js';
+import { installActivityProbe, activityMark, waitForIdle } from './utils/activity.js';
 import { switchDesignFlow, openWizardInSpecify, designMagneticToBench, adviseOnBench } from './utils/designFlow.js';
 import { getWizard, collectConsoleErrors, expectNoConsoleErrors } from './utils/index.js';
-import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
+import { openWizard, runAnalytical, clickDesignMagnetic, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
 import { adviseAllWiresAndWait, numberInput, selectOptions, pickOption, pickFirstOption } from './utils/builder-helpers.js';
 
 const MB = 'BuildBench-MagneticBuilder';
@@ -620,6 +627,129 @@ test.describe('Build bench', () => {
         })()`);
         await page.waitForFunction(() => window.__bench23.checksAnnounced > 0, null, { timeout: 120000 });
         expect(await page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription[0].numberTurns`)).toBe(turns);
+    });
+    /** A two-winding coil in the classic builder, with every wind it asked for done. */
+    async function woundFlybackInBuilder(page) {
+        await designInBuilder(page, 'Flyback-link');
+        await windsDone(page);
+        return coilSections(page);
+    }
+    const windsDone = (page) => expect.poll(() => page.evaluate(`!${store('pendingWinds')}.isPending('mas')
+        && ${store('mas')}.mas.magnetic.coil.groupsDescription != null`), { timeout: 120000 }).toBe(true);
+    /** The sections of the coil, in order: the winding of a conduction one, the thickness (um) of an insulation one. */
+    const coilSections = (page) => page.evaluate(`${store('mas')}.mas.magnetic.coil.sectionsDescription.map((section) =>
+        section.type === 'conduction' ? section.partialWindings[0].winding : Math.round(section.dimensions[0] * 1e6))`);
+
+    test('BENCH-24: an Interleaving Order typed just before switching to the bench is the one the bench winds', async ({ page }) => {
+        const before = await woundFlybackInBuilder(page);
+        const [first, second] = before.filter((section) => typeof section === 'string');
+        // The builder waits before it winds a change; the switch comes first.
+        const wait = await page.evaluate(`(() => {
+            const settings = ${store('settings')};
+            const wait = settings.waitingTimeAfterChange;
+            settings.waitingTimeAfterChange = 60000;
+            return wait;
+        })()`);
+        const input = page.locator('[data-cy$="-SectionsInterleaving-text-input"]:visible').first();
+        await input.fill('1212');
+        await input.blur();
+        await expect.poll(() => page.evaluate(`${store('pendingWinds')}.isPending('mas')`)).toBe(true);
+        expect(await coilSections(page), 'the change is not wound yet').toEqual(before);
+        await page.evaluate(`${store('settings')}.waitingTimeAfterChange = ${wait}`);
+        await switchDesignFlow(page);
+        await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible({ timeout: 120000 });
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await windsDone(page);
+        expect((await coilSections(page)).filter((section) => typeof section === 'string')).toEqual([first, second, first, second]);
+    });
+    test('BENCH-25: opening the bench keeps the insulation between the windings', async ({ page }) => {
+        const before = await woundFlybackInBuilder(page);
+        expect(before.filter((section) => typeof section === 'number' && section > 0).length, 'the coil has insulation between its windings').toBeGreaterThan(0);
+        // MKF answers the insulation reads late, as on a busy machine.
+        await page.evaluate(`(() => {
+            const taskQueue = ${store('magneticBuilderTaskQueue')};
+            const getInsulationThickness = taskQueue.getInsulationThickness;
+            taskQueue.getInsulationThickness = async (...args) => {
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+                return getInsulationThickness.apply(taskQueue, args);
+            };
+            window.__bench25 = { winds: 0 };
+            taskQueue.$onAction(({ name, after }) => { if (name === 'wind') after(() => { window.__bench25.winds += 1; }); }, true);
+        })()`);
+        await switchDesignFlow(page);
+        await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible({ timeout: 120000 });
+        await page.waitForFunction(() => window.__bench25.winds > 0, null, { timeout: 120000 });
+        await windsDone(page);
+        expect(await coilSections(page)).toEqual(before);
+    });
+    test('BENCH-26: a planar coil\'s core-to-layer distance typed just before switching to the bench is the one the bench winds', async ({ page }) => {
+        await installActivityProbe(page);
+        await page.goto('/');
+        await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__ != null);
+        const beforeLoad = await activityMark(page);
+        await loadMasFile(page, new URL('./fixtures/planar_one_turn_copper_thickness_off_standard.json', import.meta.url).pathname);
+        await page.waitForURL('**/magnetic_tool**', { timeout: 120000 });
+        await page.locator('[data-cy$="-Coil-ShowInsulationOptions-button"]:visible').click({ timeout: 60000 });
+        await waitForIdle(page, { since: beforeLoad, quietMs: 3000, timeout: 180000, label: 'the loaded planar design' });
+        await page.waitForFunction(`${store('state')}.loadingDesign === false`, null, { timeout: 15000 });
+        const layerWidth = () => page.evaluate(`${store('mas')}.mas.magnetic.coil.layersDescription?.[0]?.dimensions[0] ?? null`);
+        const before = await layerWidth();
+
+        // The builder waits before it winds a change; the switch comes first.
+        const wait = await page.evaluate(`(() => {
+            const settings = ${store('settings')};
+            const wait = settings.waitingTimeAfterChange;
+            settings.waitingTimeAfterChange = 60000;
+            return wait;
+        })()`);
+        const distance = numberInput(page.locator('[data-cy$="-CoreToLayerDistance-container"]:visible').first());
+        const typed = Number(await distance.inputValue());
+        await distance.fill('500');
+        await distance.press('Tab');
+        await expect.poll(layerWidth, 'the change is asked for and not wound yet').toBeNull();
+        console.log('BENCH-26 distance was', typed, 'layer width', before);
+        await page.evaluate(`${store('settings')}.waitingTimeAfterChange = ${wait}`);
+        await switchDesignFlow(page);
+        await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible({ timeout: 120000 });
+        await expect.poll(() => page.evaluate(`!${store('pendingWinds')}.isPending('mas')`), { timeout: 120000 }).toBe(true);
+        const [layer, window] = await page.evaluate(`(() => {
+            const coil = ${store('mas')}.mas.magnetic.coil;
+            return [coil.layersDescription[0].dimensions[0], coil.bobbin.processedDescription.windingWindows[0].width];
+        })()`);
+        expect(layer).toBeCloseTo(window - 2 * 0.0005, 6);
+    });
+    test('BENCH-27: with the core picked by hand before the wires, the coil is wound and Simulate by hand simulates it', async ({ page }) => {
+        await installActivityProbe(page);
+        await openWizard(page, 'Buck-link');
+        await runAnalytical(page);
+        const opened = await activityMark(page);
+        await clickDesignMagnetic(page);
+        await waitForIdle(page, { since: opened, quietMs: 2000, timeout: 120000, label: 'the new design' });
+        const pick = async (suffix, label) => {
+            const mark = await activityMark(page);
+            await page.locator(`[data-cy$="${suffix}-select"]`).first().click();
+            await page.getByRole('option', { name: label, exact: true }).first().click();
+            await waitForIdle(page, { since: mark, quietMs: 2000, timeout: 120000, label: suffix });
+        };
+        await pick('-ShapeFamilies', 'PQ');
+        await pick('-ShapeNames', 'PQ 26/25');
+        await pick('-MaterialManufacturers', 'TDK');
+        await pick('-MaterialNames', 'PC44');
+        await expect.poll(() => page.evaluate(`typeof ${store('mas')}.mas.magnetic.coil.bobbin`), 'the core has its bobbin').toBe('object');
+        await adviseAllWiresAndWait(page);
+        await expect.poll(() => page.evaluate(`(${store('mas')}.mas.magnetic.coil.turnsDescription ?? []).length`),
+            { message: 'the coil is wound', timeout: 60000 }).toBeGreaterThan(0);
+        // With automatic simulation off, a changed design is simulated only when asked.
+        await waitForIdle(page, { since: await activityMark(page), quietMs: 2000, timeout: 120000, label: 'the wound design' });
+        await page.evaluate(`(() => {
+            ${store('magneticBuilderSettings')}.enableAutoSimulation = false;
+            ${store('mas')}.mas.inputs.operatingPoints[0].conditions.ambientTemperature += 10;
+            window.__bench27 = { simulations: 0 };
+            ${store('magneticBuilderTaskQueue')}.$onAction(({ name }) => { if (name === 'simulate') window.__bench27.simulations += 1; }, true);
+            ${store('state')}.resimulate();
+        })()`);
+        await expect.poll(() => page.evaluate(() => window.__bench27.simulations), { message: 'Simulate by hand simulates', timeout: 30000 }).toBe(1);
+        expect(await page.evaluate(`${store('pendingWinds')}.isPending('mas')`), 'no wind stays pending').toBe(false);
     });
     test('BENCH-17: Look from 3D builds the solid of the design, and Section draws the section again', async ({ page }) => {
         test.setTimeout(600000);
