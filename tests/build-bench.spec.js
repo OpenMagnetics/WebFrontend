@@ -20,6 +20,8 @@
  *          parts not being worked on and stays on in this browser.
  * BENCH-20: Customize core and Advanced Parasitics show their own Apply/Cancel/Close on the bench (bug report 207).
  * BENCH-21: an empty design is not simulated without an operating point; the results strip says to add one (ABT #3511).
+ * BENCH-22: Simulate by hand waits for a wind on its way, so the results are the wound coil's (ABT #3499).
+ * BENCH-23: a design put back (Undo) while the bench checks the one it opened with is kept (ABT #3499).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -544,6 +546,80 @@ test.describe('Build bench', () => {
         await expect(strip).toHaveAttribute('data-outputs', 'stale');
         await simulate.click();
         await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+    });
+    test('BENCH-22: Simulate by hand while the coil is being wound waits for the wind, so the results are the wound coil\'s', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await page.evaluate(`${store('magneticBuilderSettings')}.enableAutoSimulation = false`);
+        const simulate = page.locator(`[data-cy="${MB}-Bench-Resimulate"]`);
+        await expect(simulate).toBeVisible();
+
+        // The engine takes its time with the next wind, as on a busy machine: it answers when the test says so.
+        await page.evaluate(`(() => {
+            const taskQueue = ${store('magneticBuilderTaskQueue')};
+            const windInEngine = taskQueue.windInEngine;
+            const simulateInEngine = taskQueue.simulateInEngine;
+            window.__bench22 = { windsStarted: 0, simulatedTurns: [] };
+            const released = new Promise((resolve) => { window.__bench22.release = resolve; });
+            taskQueue.windInEngine = async (...args) => {
+                window.__bench22.windsStarted += 1;
+                await released;
+                return windInEngine.apply(taskQueue, args);
+            };
+            taskQueue.simulateInEngine = (mas, models) => {
+                window.__bench22.simulatedTurns.push(mas.magnetic.coil.turnsDescription.length);
+                return simulateInEngine.call(taskQueue, mas, models);
+            };
+        })()`);
+        // One turn more, through the builder's own event: the coil is wound again.
+        const turns = await page.evaluate(`(() => {
+            const winding = ${store('mas')}.mas.magnetic.coil.functionalDescription[0];
+            winding.numberTurns += 1;
+            ${store('magneticBuilderTaskQueue')}.numberTurnsUpdated(true, winding.numberTurns);
+            return winding.numberTurns * winding.numberParallels;
+        })()`);
+        await page.waitForFunction(() => window.__bench22.windsStarted > 0, null, { timeout: 60000 });
+        await simulate.click();
+        await page.evaluate(() => window.__bench22.release());
+
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        expect(await page.evaluate(() => window.__bench22.simulatedTurns), 'one simulation, of the wound coil').toEqual([turns]);
+    });
+    test('BENCH-23: a design put back while the bench checks the one it opened with is kept, not overwritten by the answer', async ({ page }) => {
+        await buckDesignInBuilder(page);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await page.locator('[data-cy="DesignFlow-stage-specify"]').click();
+        await expect(page).toHaveURL(/\/specify/);
+
+        // Answers are announced 3 s late, as on a busy machine; the bench checks the design as it opens.
+        await page.evaluate(`(() => {
+            const taskQueue = ${store('magneticBuilderTaskQueue')};
+            window.__bench23 = { checksAnnounced: 0 };
+            taskQueue.$onAction(({ name, after }) => { if (name === 'masCheckedAndFixed') after(() => { window.__bench23.checksAnnounced += 1; }); }, true);
+            window.__bench23.delay = taskQueue.task_standard_response_delay;
+            taskQueue.task_standard_response_delay = 3000;
+        })()`);
+        await page.locator('[data-cy="DesignFlow-stage-build"]').click();
+        await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible({ timeout: 60000 });
+        const turns = await page.evaluate(`(() => {
+            const taskQueue = ${store('magneticBuilderTaskQueue')};
+            if (window.__bench23.checksAnnounced !== 0) throw new Error('the check was announced before the design was put back');
+            // As Undo does: another state of the design takes the place of the one held.
+            const state = JSON.parse(JSON.stringify(${store('mas')}.mas));
+            const winding = state.magnetic.coil.functionalDescription[0];
+            winding.numberTurns += 3;
+            ${store('mas')}.mas = state;
+            ${store('history')}.historyPointerUpdated();
+            taskQueue.task_standard_response_delay = window.__bench23.delay;
+            return winding.numberTurns;
+        })()`);
+        await page.waitForFunction(() => window.__bench23.checksAnnounced > 0, null, { timeout: 120000 });
+        expect(await page.evaluate(`${store('mas')}.mas.magnetic.coil.functionalDescription[0].numberTurns`)).toBe(turns);
     });
     test('BENCH-17: Look from 3D builds the solid of the design, and Section draws the section again', async ({ page }) => {
         test.setTimeout(600000);
