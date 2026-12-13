@@ -7,6 +7,8 @@ import Slider from '@vueform/slider'
 import { removeTrailingZeroes, toTitleCase, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
 import { engineAbortMessage } from 'WebSharedComponents/assets/js/mkfRuntime'
 import { magneticAdviserWeights } from 'WebSharedComponents/assets/js/defaults.js'
+import { currentSignRefusalOf, CurrentSignCalculation } from 'WebSharedComponents/assets/js/currentSignRefusal.js'
+import CurrentSignOffer from 'WebSharedComponents/Common/CurrentSignOffer.vue'
 import Advise from './MagneticAdviser/Advise.vue'
 import AdviseDetails from './MagneticAdviser/AdviseDetails.vue'
 import CandidatesTable from './MagneticAdviser/CandidatesTable.vue'
@@ -74,6 +76,9 @@ export default {
             // engine watchdog aborted (or lost to an engine restart) used to leave only
             // "No Results Yet" on the page and the reason in the console.
             adviserError: null,
+            // Set instead of adviserError when the engine refused a winding's current for its sign: the page
+            // offers to invert it (ABT #3527).
+            currentSignRefusal: null,
         }
     },
     computed: {
@@ -117,6 +122,7 @@ export default {
         async calculateAdvisedMagnetics() {
             this.currentAdviseToShow = 0;
             this.adviserError = null;
+            this.currentSignRefusal = null;
 
             // Timeout to give time to gif to load
             setTimeout(async () => {
@@ -190,9 +196,15 @@ export default {
                 } catch (error) {
                     console.error("Error calculating advising magnetics");
                     console.error(error);
-                    this.adviserError = engineAbortMessage(error, 'The adviser')
-                        ?? `The adviser failed: ${error?.message ?? String(error)}`;
-                    this.$emit("canContinue", false, [this.adviserError]);
+                    this.currentSignRefusal = currentSignRefusalOf(error);
+                    if (this.currentSignRefusal != null) {
+                        this.$emit("canContinue", false, ['At least one current has the wrong sign. Invert it on this page, or correct it in the operating points step.']);
+                    }
+                    else {
+                        this.adviserError = engineAbortMessage(error, 'The adviser')
+                            ?? `The adviser failed: ${error?.message ?? String(error)}`;
+                        this.$emit("canContinue", false, [this.adviserError]);
+                    }
                     this.loading = false;
                 }
             }, 10);
@@ -470,6 +482,17 @@ export default {
                             <span>{{ droppedInvalidAdvises }} advised design{{ droppedInvalidAdvises > 1 ? 's' : '' }} failed the coil validity filters (not buildable) and {{ droppedInvalidAdvises > 1 ? 'are' : 'is' }} not shown.</span>
                         </div>
                     </div>
+                    <div v-if="currentSignRefusal != null" class="col-12">
+                        <CurrentSignOffer
+                            :dataTestLabel="dataTestLabel"
+                            :refusal="currentSignRefusal"
+                            :calculation="CurrentSignCalculation.inputsAdviser"
+                            :masStore="masStore"
+                            :taskQueueStore="taskQueueStore"
+                            @inverted="calculateAdvises"
+                            @outdated="currentSignRefusal = null"
+                        />
+                    </div>
                     <div v-if="adviserError" class="col-12">
                         <div class="adviser-error-note" role="alert" :data-cy="dataTestLabel + '-adviser-error'">
                             <i class="pi pi-times-circle"></i>
@@ -501,7 +524,7 @@ export default {
                     </TransitionGroup>
 
                     <!-- Empty State -->
-                    <div v-if="!adviserError && (!adviseCacheStore.currentMasAdvises || adviseCacheStore.currentMasAdvises.length === 0)" class="col-12">
+                    <div v-if="!adviserError && currentSignRefusal == null && (!adviseCacheStore.currentMasAdvises || adviseCacheStore.currentMasAdvises.length === 0)" class="col-12">
                         <div class="d-flex flex-column align-items-center justify-content-center text-center py-5">
                             <div style="font-size: 4rem; opacity: 0.5;">🧲</div>
                             <h4 class="text-white-50 mt-3">No Results Yet</h4>

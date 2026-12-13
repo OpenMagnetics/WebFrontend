@@ -1,6 +1,6 @@
 <script setup>
 import { Chart, registerables } from 'chart.js'
-import { toTitleCase, removeTrailingZeroes, formatPower, formatPowerDensity, formatInductance, formatTemperature } from 'WebSharedComponents/assets/js/utils.js'
+import { toTitleCase, removeTrailingZeroes, formatPower, formatPowerDensity, formatInductance, formatTemperature, magnetizingInductanceOutputOf } from 'WebSharedComponents/assets/js/utils.js'
 import { useTaskQueueStore } from '../../../stores/taskQueue'
 </script>
 
@@ -202,7 +202,7 @@ export default {
                 this.masScore = `${removeTrailingZeroes(masScore, 1)}`
             }   
             {
-                const aux = formatInductance(this.masData.outputs[0].magnetizingInductance.magnetizingInductance.nominal);
+                const aux = formatInductance(magnetizingInductanceOutputOf(this.masData.outputs[0]).magnetizingInductance.nominal);
                 this.localTexts.magnetizingInductance = `Mag. Ind.: ${removeTrailingZeroes(aux.label, 1)} ${aux.unit}`
             }  
             {

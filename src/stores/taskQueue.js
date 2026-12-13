@@ -534,6 +534,48 @@ export const useTaskQueueStore = defineStore('taskQueue', {
             return waveform;
         },
 
+        currentSignConventionAssessed(success = true, dataOrMessage = '') {
+        },
+
+        // Every operating point whose currents have the wrong sign for `calculation` (CurrentSignCalculation), as
+        // [{operatingPointIndex, windingIndices}]: a refusal names only the first (ABT #3527).
+        async assessCurrentSignConvention(inputs, magnetic, calculation) {
+            const mkf = await waitForMkf();
+            await mkf.ready;
+
+            // MKF refuses an explicit null for an absent optional.
+            const payload = (value) => JSON.stringify(value, (key, each) => each === null ? undefined : each);
+            const result = await mkf.assess_current_sign_convention(payload(inputs), payload(magnetic), calculation);
+            if (result.startsWith("Exception")) {
+                setTimeout(() => { this.currentSignConventionAssessed(false, result); }, this.task_standard_response_delay);
+                throw new Error(result);
+            }
+            const violations = JSON.parse(result);
+            setTimeout(() => { this.currentSignConventionAssessed(true, violations); }, this.task_standard_response_delay);
+            return violations;
+        },
+
+        excitationCurrentInverted(success = true, dataOrMessage = '') {
+        },
+
+        // The excitation with every sample of its current negated; MKF recalculates the current's harmonics and
+        // processed data and labels it custom, so nothing redraws it in the shape it had (ABT #3527).
+        async invertExcitationCurrent(excitation) {
+            const mkf = await waitForMkf();
+            await mkf.ready;
+
+            // MKF refuses an explicit null for an absent optional.
+            const payload = JSON.stringify(excitation, (key, value) => value === null ? undefined : value);
+            const result = await mkf.invert_excitation_current(payload);
+            if (result.startsWith("Exception")) {
+                setTimeout(() => { this.excitationCurrentInverted(false, result); }, this.task_standard_response_delay);
+                throw new Error(result);
+            }
+            const inverted = JSON.parse(result);
+            setTimeout(() => { this.excitationCurrentInverted(true, inverted); }, this.task_standard_response_delay);
+            return inverted;
+        },
+
         waveformScaled(success = true, dataOrMessage = '') {
         },
 

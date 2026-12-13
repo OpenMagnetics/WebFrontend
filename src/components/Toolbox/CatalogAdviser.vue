@@ -1,8 +1,11 @@
 <script setup>
 import { useMasStore } from '../../stores/mas'
 import { useAdviseCacheStore } from '../../stores/adviseCache'
+import { useTaskQueueStore } from '../../stores/taskQueue'
 import Slider from '@vueform/slider'
 import { removeTrailingZeroes, toTitleCase, toCamelCase, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
+import { currentSignRefusalOf, CurrentSignCalculation } from 'WebSharedComponents/assets/js/currentSignRefusal.js'
+import CurrentSignOffer from 'WebSharedComponents/Common/CurrentSignOffer.vue'
 import Advise from './CatalogAdviser/Advise.vue'
 import { useCatalogStore } from '../../stores/catalog'
 import { useAuthStore } from '../../stores/auth'
@@ -64,6 +67,7 @@ export default {
 
         const catalogStore = useCatalogStore();
         const authStore = useAuthStore();
+        const taskQueueStore = useTaskQueueStore();
 
         const loading = false;
 
@@ -71,11 +75,15 @@ export default {
             adviseCacheStore,
             catalogStore,
             authStore,
+            taskQueueStore,
             // The backend refused the catalogue (401): show the sign-in state.
             signInRequired: false,
             // Why the last search failed (catalogue fetch or engine), shown in
             // place of the no-results banner.
             searchError: '',
+            // Set instead of searchError when the engine refused a winding's current for its sign: the page
+            // offers to invert it (ABT #3527).
+            currentSignRefusal: null,
             masStore,
             loading,
             hasSearched: false,
@@ -218,6 +226,7 @@ export default {
             this.catalogStore.advisesKey = "";
             this.signInRequired = false;
             this.searchError = '';
+            this.currentSignRefusal = null;
             this.loading = true;
             this.calculateAdvisedMagneticsFromWasmCache();
         },
@@ -325,6 +334,11 @@ export default {
                     return;
                 }
                 console.error('[CatalogAdviser] WASM advise failed:', error);
+                this.currentSignRefusal = currentSignRefusalOf(error);
+                if (this.currentSignRefusal != null) {
+                    this.$emit('canContinue', false, ['At least one current has the wrong sign. Invert it on this page, or correct it in the operating points step.']);
+                    return;
+                }
                 this.searchError = `The catalog search failed: ${error?.message ?? String(error)}`;
                 this.$emit('canContinue', false, [this.searchError]);
             } finally {
@@ -397,11 +411,22 @@ export default {
                     <img data-cy="magneticAdviser-loading" class="mx-auto d-block col-12" alt="loading" style="width: auto; height: 20%;" :src="$settingsStore.loadingGif">
                 </div>
                 <CatalogSignIn v-if="signInRequired && !loading" :dataTestLabel="dataTestLabel" action="search"/>
+                <CurrentSignOffer
+                    v-else-if="currentSignRefusal != null && !loading"
+                    class="catalog-current-sign-offer"
+                    :dataTestLabel="dataTestLabel"
+                    :refusal="currentSignRefusal"
+                    :calculation="CurrentSignCalculation.inputsAdviser"
+                    :masStore="masStore"
+                    :taskQueueStore="taskQueueStore"
+                    @inverted="calculateAdvisedMagnetics"
+                    @outdated="currentSignRefusal = null"
+                />
                 <div v-else-if="searchError && !loading" :data-cy="dataTestLabel + '-error'" class="alert alert-warning mx-2 mt-2">{{ searchError }}</div>
                 <p v-else-if="resultsMessage && !loading" class="px-2 pt-2 mb-1 small text-color-secondary">{{ resultsMessage }}</p>
                 <div class="col-12 row advises">
                     <!-- No-results banner -->
-                    <div v-if="hasSearched && !loading && !signInRequired && !searchError && catalogStore.advises.length === 0"
+                    <div v-if="hasSearched && !loading && !signInRequired && !searchError && currentSignRefusal == null && catalogStore.advises.length === 0"
                          class="col-12 text-center py-5">
                         <i class="pi pi-ban text-5xl text-danger"></i>
                         <p class="mt-3 fw-semibold">No choke available in the catalog for your requirements.</p>
@@ -440,6 +465,14 @@ export default {
     float: left;
     text-align: center;
     overflow-y: auto; 
+}
+
+/* This page's background is the info colour: the offer's text is not readable on it. */
+.catalog-current-sign-offer {
+    margin: 0.5rem;
+    border-radius: 4px;
+    background: var(--p-dark);
+    color: var(--p-white);
 }
 
 .slider {

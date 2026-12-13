@@ -5,6 +5,8 @@ import { useTaskQueueStore } from '../../stores/taskQueue'
 import Slider from '@vueform/slider'
 import { removeTrailingZeroes, toTitleCase, toCamelCase, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
 import { coreAdviserWeights } from 'WebSharedComponents/assets/js/defaults.js'
+import { currentSignRefusalOf, CurrentSignCalculation } from 'WebSharedComponents/assets/js/currentSignRefusal.js'
+import CurrentSignOffer from 'WebSharedComponents/Common/CurrentSignOffer.vue'
 import Advise from './MagneticCoreAdviser/Advise.vue'
 import AdviseDetails from './MagneticCoreAdviser/AdviseDetails.vue'
 </script>
@@ -53,6 +55,8 @@ export default {
             loading,
             currentAdviseToShow: 0,
             adviseDetailsVisible: false,
+            // Set when the engine refused a winding's current for its sign: the page offers to invert it (ABT #3527).
+            currentSignRefusal: null,
         }
     },
     computed: {
@@ -108,6 +112,7 @@ export default {
         },
         async calculateAdvisedCores() {
             this.currentAdviseToShow = 0;
+            this.currentSignRefusal = null;
 
             try {
                 if (this.masStore.mas.inputs.operatingPoints.length > 0) {
@@ -173,7 +178,10 @@ export default {
             } catch (error) {
                 console.error("Error calculating advising cores");
                 console.error(error);
-                this.$emit("canContinue", false, [`The core adviser failed: ${error?.message ?? String(error)}`]);
+                this.currentSignRefusal = currentSignRefusalOf(error);
+                this.$emit("canContinue", false, this.currentSignRefusal != null
+                    ? ['At least one current has the wrong sign. Invert it on this page, or correct it in the operating points step.']
+                    : [`The core adviser failed: ${error?.message ?? String(error)}`]);
                 this.loading = false;
             }
         },
@@ -247,6 +255,17 @@ export default {
 
                 </div>
                 <div class="row advises" v-else>
+                    <CurrentSignOffer
+                        v-if="currentSignRefusal != null"
+                        class="col-12"
+                        :dataTestLabel="dataTestLabel"
+                        :refusal="currentSignRefusal"
+                        :calculation="CurrentSignCalculation.inputsAdviser"
+                        :masStore="masStore"
+                        :taskQueueStore="taskQueueStore"
+                        @inverted="calculateAdvises"
+                        @outdated="currentSignRefusal = null"
+                    />
                     <div class="md:col-4 sm:col-12 m-0 p-0 mt-1" v-for="(advise, adviseIndex) in adviseCacheStore.currentCoreAdvises" :key="adviseIndex">
                         <Advise
                             v-if="(Object.values(titledFilters).length > 0) && (currentAdviseToShow >= adviseIndex)"
