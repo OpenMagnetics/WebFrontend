@@ -9,10 +9,10 @@
  * waiting on the dead worker each fired later and replaced the NEW worker too. The replacement
  * also came up with no catalogues and default settings.
  *
- * The runtime source is loaded with three substitutions, all asserted so a refactor that moves
+ * The runtime source is loaded with four substitutions, all asserted so a refactor that moves
  * them fails here instead of silently testing something else: the 120 s watchdog becomes 300 ms,
- * the 600 s adviser budget becomes 1500 ms, and comlink becomes a stub that hands back the fake
- * worker's API.
+ * the 600 s adviser budget becomes 1500 ms, comlink becomes a stub that hands back the fake
+ * worker's API, and the import of engineErrorEnvelope.js names the real file.
  *
  * The Magnetic Adviser F1 runs of DAB, PSFB, flyback, push-pull and single-switch forward came
  * back with zero magnetics because a legitimate adviser search (110-160 s on a fast desktop) ran
@@ -76,6 +76,8 @@ async function loadRuntime(testInfo) {
     source = substitute(source, 'const MKF_CALL_WATCHDOG_MS = 120_000;', 'const MKF_CALL_WATCHDOG_MS = 300;');
     source = substitute(source, 'const MKF_ADVISER_WATCHDOG_MS = 600_000;', 'const MKF_ADVISER_WATCHDOG_MS = 1500;');
     source = substitute(source, "import * as Comlink from 'comlink';", 'const Comlink = { wrap: (worker) => worker.api };');
+    // The copy runs from the test's output folder, so its import of a neighbour names the real file.
+    source = substitute(source, "from './engineErrorEnvelope.js'", `from '${new URL('engineErrorEnvelope.js', pathToFileURL(RUNTIME)).href}'`);
     const file = testInfo.outputPath('mkfRuntime.under-test.mjs');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, source);
