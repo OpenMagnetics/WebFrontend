@@ -117,7 +117,7 @@ test.describe('Physics views and manufacturability', () => {
         await expect(rows).toHaveCount(applying.length);
         const shown = await rows.evaluateAll((els) => els.map((el) => [el.dataset.cy.replace('Verify-Manufacturability-rule-', ''), el.dataset.status]));
         expect(new Map(shown)).toEqual(new Map(applying.map((finding) => [finding.ruleId, finding.status])));
-        const order = ['FAIL', 'WARNING', 'INFORMATIONAL', 'PASS', 'NOT_EVALUATED'];
+        const order = ['FAIL', 'WARNING', 'INFORMATIONAL', 'NOT_EVALUATED', 'PASS'];
         const ranks = shown.map(([, status]) => order.indexOf(status));
         expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     });

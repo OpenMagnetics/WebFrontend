@@ -1,76 +1,35 @@
 <script>
 import { waitForMkf } from '/WebSharedComponents/assets/js/mkfRuntime.js'
+import { ManufacturabilityStatus, readManufacturabilityReport } from '../assets/js/manufacturability.js'
 
 /**
- * MKF's design-for-manufacturing report of the design, for Verify (design-flow plan 1, P13): one finding per rule R1..R22
- * (MKF Manufacturability::calculate_report), with its status, MKF's message and, where the rule measures something, the
- * value against its threshold. Nothing is judged here: the statuses are MKF's enum names. R22 reads the simulation
- * outputs, so the report follows the whole MAS.
+ * MKF's design-for-manufacturing report of the design, for Verify (design-flow plan 1, P13; worded for people in
+ * ABT #3579). MKF judges the rules R1..R22 (Manufacturability::calculate_report); here the ones that fail or warn come
+ * first, each with MKF's sentence, its value and limit and a button to its place; the rules that could not be checked
+ * are grouped by what is missing; the ones that pass fold into one line. R22 reads the simulation outputs, so the
+ * report follows the whole MAS.
  */
-export const ManufacturabilityStatus = Object.freeze({
-    Fail: 'FAIL',
-    Warning: 'WARNING',
-    Informational: 'INFORMATIONAL',
-    Pass: 'PASS',
-    NotEvaluated: 'NOT_EVALUATED',
-    NotApplicable: 'NOT_APPLICABLE',
-});
-
-// The order a reader needs them in, and their words.
-const STATUS_ORDER = [
-    ManufacturabilityStatus.Fail,
-    ManufacturabilityStatus.Warning,
-    ManufacturabilityStatus.Informational,
-    ManufacturabilityStatus.Pass,
-    ManufacturabilityStatus.NotEvaluated,
-    ManufacturabilityStatus.NotApplicable,
-];
 const STATUS_WORDS = Object.freeze({
     [ManufacturabilityStatus.Fail]: 'Fails',
     [ManufacturabilityStatus.Warning]: 'Look at it',
     [ManufacturabilityStatus.Informational]: 'For information',
-    [ManufacturabilityStatus.Pass]: 'Passes',
-    [ManufacturabilityStatus.NotEvaluated]: 'Not evaluated',
-    [ManufacturabilityStatus.NotApplicable]: 'Does not apply',
 });
 
-function shownNumber(value, unit) {
-    if (typeof value !== 'number') return null;
-    return `${Number(value.toPrecision(3))}${unit ? ' ' + unit : ''}`;
-}
-
 export default {
+    emits: ['goTo'],
     props: {
         mas: { type: Object, required: true },
         dataTestLabel: { type: String, required: true },
     },
     data() {
-        return { report: null, error: null, working: false };
+        return { report: null, error: null, working: false, passesOpen: false, STATUS_WORDS, ManufacturabilityStatus };
     },
     computed: {
         signature() {
             return JSON.stringify(this.mas);
         },
-        rows() {
-            if (this.report == null) return [];
-            return this.report.findings
-                .filter((finding) => finding.status !== ManufacturabilityStatus.NotApplicable)
-                .map((finding) => {
-                    if (!STATUS_ORDER.includes(finding.status)) throw new Error(`MKF gave rule ${finding.ruleId} an unknown status '${finding.status}'`);
-                    const measured = shownNumber(finding.measuredValue, finding.unit);
-                    const threshold = shownNumber(finding.thresholdValue, finding.unit);
-                    return {
-                        ...finding,
-                        words: STATUS_WORDS[finding.status],
-                        numbers: measured != null && threshold != null ? `${measured} against ${threshold}` : measured,
-                        // MKF's message already says why a rule was not evaluated (its `reason` repeats it): only the scope is added.
-                        detail: finding.scope,
-                    };
-                })
-                .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
-        },
-        notApplicable() {
-            return this.report == null ? 0 : this.report.findings.filter((finding) => finding.status === ManufacturabilityStatus.NotApplicable).length;
+        shown() {
+            return this.report == null ? null : readManufacturabilityReport(this.report);
         },
     },
     watch: {
@@ -107,26 +66,66 @@ export default {
         <p v-else-if="report == null" class="mfr-note">Checking the design against the rules...</p>
         <template v-else>
             <p class="mfr-counts" :data-cy="dataTestLabel + '-counts'">
-                {{ report.numberFails }} fail, {{ report.numberWarnings }} to look at, {{ report.numberPass }} pass<template v-if="report.numberNotEvaluated > 0">, {{ report.numberNotEvaluated }} not evaluated</template>.
-                <template v-if="notApplicable > 0"> {{ notApplicable }} {{ notApplicable === 1 ? 'rule does' : 'rules do' }} not apply to this design.</template>
+                {{ report.numberFails }} fail, {{ report.numberWarnings }} to look at, {{ report.numberPass }} pass<template v-if="report.numberNotEvaluated > 0">, {{ report.numberNotEvaluated }} could not be checked</template>.
+                <template v-if="shown.notApplicable > 0"> {{ shown.notApplicable }} {{ shown.notApplicable === 1 ? 'rule does' : 'rules do' }} not apply to this design.</template>
             </p>
             <table class="mfr-table">
+                <thead>
+                    <tr>
+                        <th class="mfr-status"></th>
+                        <th>Rule</th>
+                        <th class="mfr-number">This design</th>
+                        <th class="mfr-number">Limit</th>
+                        <th class="mfr-go"></th>
+                    </tr>
+                </thead>
                 <tbody>
                     <tr
-                        v-for="row in rows"
+                        v-for="row in [...shown.problems, ...shown.information]"
                         :key="row.ruleId"
                         :class="'mfr-' + row.status.toLowerCase()"
                         :data-cy="dataTestLabel + '-rule-' + row.ruleId"
                         :data-status="row.status"
                     >
-                        <td class="mfr-rule">{{ row.ruleId }}</td>
-                        <td class="mfr-status">{{ row.words }}</td>
+                        <td class="mfr-status">{{ STATUS_WORDS[row.status] }}</td>
+                        <td>{{ row.headline }}<small>{{ row.detail }}</small></td>
+                        <td class="mfr-number" data-label="This design">{{ row.measured }}</td>
+                        <td class="mfr-number" data-label="Limit">{{ row.limit }}</td>
+                        <td class="mfr-go"><button v-if="row.goTo" type="button" class="mfr-button" @click="$emit('goTo', row.goTo)">{{ row.goTo.label }}</button></td>
+                    </tr>
+                    <tr v-for="group in shown.unchecked" :key="group.missing" :data-cy="dataTestLabel + '-missing-' + group.missing">
+                        <td class="mfr-status mfr-muted">Not checked</td>
                         <td>
-                            <b>{{ row.title }}</b>
-                            <span class="mfr-message">{{ row.message }}</span>
-                            <span v-if="row.detail" class="mfr-detail">{{ row.detail }}</span>
+                            {{ group.headline }}
+                            <small>{{ group.detail }}</small>
+                            <span v-for="ruleId in group.ruleIds" :key="ruleId" hidden :data-cy="dataTestLabel + '-rule-' + ruleId" :data-status="ManufacturabilityStatus.NotEvaluated"></span>
                         </td>
-                        <td class="mfr-numbers">{{ row.numbers }}</td>
+                        <td class="mfr-number mfr-muted">{{ group.state }}</td>
+                        <td></td>
+                        <td class="mfr-go"><button v-if="group.goTo" type="button" class="mfr-button" @click="$emit('goTo', group.goTo)">{{ group.goTo.label }}</button></td>
+                    </tr>
+                    <tr v-if="shown.passes.length > 0" class="mfr-pass" :data-cy="dataTestLabel + '-passes'">
+                        <td class="mfr-status">Passes</td>
+                        <td>{{ shown.passes.length === 1 ? '1 rule' : shown.passes.length + ' rules' }}<small>{{ shown.passesNamed }}</small></td>
+                        <td></td>
+                        <td></td>
+                        <td class="mfr-go">
+                            <button type="button" class="mfr-button" :aria-expanded="passesOpen" :data-cy="dataTestLabel + '-passes-button'" @click="passesOpen = !passesOpen">{{ passesOpen ? 'Hide them' : 'Show them' }}</button>
+                        </td>
+                    </tr>
+                    <tr
+                        v-for="row in shown.passes"
+                        v-show="passesOpen"
+                        :key="row.ruleId"
+                        class="mfr-pass"
+                        :data-cy="dataTestLabel + '-rule-' + row.ruleId"
+                        :data-status="row.status"
+                    >
+                        <td></td>
+                        <td>{{ row.headline }}<small>{{ row.detail }}</small></td>
+                        <td class="mfr-number" data-label="This design">{{ row.measured }}</td>
+                        <td class="mfr-number" data-label="Limit">{{ row.limit }}</td>
+                        <td></td>
                     </tr>
                 </tbody>
             </table>
@@ -160,32 +159,45 @@ export default {
     border-collapse: collapse;
     font-size: 0.85rem;
 }
-.mfr-table td {
-    padding: 0.35rem 0.5rem;
+.mfr-table td,
+.mfr-table th {
+    padding: 0.4rem 0.5rem;
     border-bottom: 1px solid var(--p-gray-800);
+    text-align: left;
     vertical-align: top;
 }
-.mfr-rule {
-    width: 3rem;
+.mfr-table th {
+    font-weight: 600;
     color: var(--p-gray-500);
 }
-.mfr-status {
-    width: 8rem;
-    font-weight: 600;
-}
-.mfr-message,
-.mfr-detail {
+.mfr-table small {
     display: block;
     color: var(--p-gray-400);
 }
-.mfr-detail {
-    color: var(--p-gray-500);
-    font-size: 0.8rem;
+.mfr-table .mfr-status {
+    width: 8rem;
+    font-weight: 600;
 }
-.mfr-numbers {
-    /* MKF's units can be whole phrases: they wrap, and leave the rule's text its width. */
-    width: 16rem;
+.mfr-table .mfr-number {
+    width: 8.5rem;
     text-align: right;
+}
+.mfr-table .mfr-go {
+    width: 9.5rem;
+    text-align: right;
+}
+.mfr-button {
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--p-white);
+    background: transparent;
+    border: 1px solid var(--p-gray-700);
+    border-radius: 5px;
+    padding: 0.15rem 0.6rem;
+    cursor: pointer;
+}
+.mfr-button:hover {
+    border-color: var(--p-primary);
 }
 .mfr-fail .mfr-status {
     color: var(--p-danger);
@@ -196,8 +208,44 @@ export default {
 .mfr-pass .mfr-status {
     color: var(--p-primary);
 }
-.mfr-not_evaluated .mfr-status,
-.mfr-informational .mfr-status {
+.mfr-informational .mfr-status,
+.mfr-table .mfr-muted {
     color: var(--p-gray-500);
+}
+/* A phone has no room for five columns: each rule is a block, with its two numbers named and its button below. */
+@media (max-width: 767.98px) {
+    .mfr-table thead {
+        display: none;
+    }
+    .mfr-table,
+    .mfr-table tbody,
+    .mfr-table tr,
+    .mfr-table td {
+        display: block;
+    }
+    .mfr-table tr {
+        padding: 0.6rem 0;
+        border-bottom: 1px solid var(--p-gray-800);
+    }
+    .mfr-table td,
+    .mfr-table .mfr-status,
+    .mfr-table .mfr-number,
+    .mfr-table .mfr-go {
+        width: auto;
+        padding: 0.1rem 0;
+        border: 0;
+        text-align: left;
+    }
+    .mfr-table td:empty {
+        display: none;
+    }
+    .mfr-table td[data-label]::before {
+        content: attr(data-label) ': ';
+        color: var(--p-gray-500);
+    }
+    .mfr-button {
+        margin-top: 0.3rem;
+        padding: 0.4rem 0.8rem;
+    }
 }
 </style>

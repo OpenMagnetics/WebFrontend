@@ -11,6 +11,7 @@ import ManufacturabilityReport from '../components/ManufacturabilityReport.vue'
 <script>
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '/MagneticBuilder/src/stores/taskQueue'
+import { Destination } from '../assets/js/manufacturability.js'
 
 /**
  * The Verify stage of the design flow (design-flow plan 1, P13): the design checked whole. The results strip on top,
@@ -47,6 +48,13 @@ export default {
             this.taskQueueStore.benchPartRequested(part, view);
             await this.$router.push({ name: 'BuildBench' });
         },
+        // A button of the manufacturing report: the part on the bench, the requirements, or the insulation coordinator.
+        async goToRulePlace({ destination, part }) {
+            if (destination === Destination.Bench) await this.goTo(part, null);
+            else if (destination === Destination.Requirements) await this.$router.push({ name: 'SpecifyStage', query: { view: 'requirements' } });
+            else if (destination === Destination.InsulationCoordinator) await this.$router.push({ name: 'InsulationAdviser' });
+            else throw new Error(`Verify: unknown destination '${destination}'`);
+        },
     },
 }
 </script>
@@ -70,7 +78,7 @@ export default {
                     dataTestLabel="Verify"
                     @goTo="goTo"
                 />
-                <ManufacturabilityReport :mas="masStore.mas" dataTestLabel="Verify-Manufacturability" />
+                <ManufacturabilityReport :mas="masStore.mas" dataTestLabel="Verify-Manufacturability" @goTo="goToRulePlace" />
                 <!-- The builder's simulation of this design, as on the bench; its panel is not shown here. -->
                 <div v-show="false">
                     <CoilInfo
