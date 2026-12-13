@@ -51,7 +51,7 @@ test.describe('Kirchhoff diagnostics card', () => {
     // Windings: windings are the columns, quantities the rows, with a units column.
     const win = page.locator(cy(p, 'windings')).first();
     await expect(win).toBeVisible();
-    await expect(win.locator('thead th')).toHaveText(['Quantity', 'Unit', 'Primary', 'Winding 2']);
+    await expect(win.locator('thead th')).toHaveText(['Quantity', 'Unit', 'Primary', 'Secondary']);
     await expect(win.locator(cy(p, 'winding-currentRms')).locator('th')).toHaveText('RMS current');
     await expect(win.locator(cy(p, 'winding-currentRms')).locator('td').first()).toHaveText('A');
     await expect(win.locator(cy(p, 'winding-voltagePeak')).locator('td').first()).toHaveText('V');

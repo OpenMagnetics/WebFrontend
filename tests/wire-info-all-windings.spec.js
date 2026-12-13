@@ -25,7 +25,7 @@ test('WIRE-INFO-ALL: after Resimulate every winding shows its Wire Info, not Out
   await page.locator('[data-cy$="resimulate-button"]').first().click();
   await expect(wireInfo.locator('.wireinfo-outdated-badge'), 'winding 1 computed').toHaveCount(0, { timeout: 60000 });
 
-  for (const winding of ['Winding 2', 'Winding 3']) {
+  for (const winding of ['Secondary 12V', 'Secondary 3.3V']) {
     // The wire card's winding tabs come first in the page.
     await page.getByText(winding, { exact: true }).first().click();
     await expect(wireInfo.locator('.wireinfo-outdated-badge'), `${winding} is not Outdated`).toHaveCount(0, { timeout: 30000 });

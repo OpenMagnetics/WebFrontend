@@ -103,7 +103,7 @@ test.describe('Flyback negative output rails @scenario', () => {
     expect(result.errorMessage).toBeFalsy();
     expect(result.waveformError).toBeFalsy();
     expect(result.windings.map((w) => w.name)).toEqual(
-      ['Primary', 'Secondary 0', 'Secondary 1', 'Secondary 2']);
+      ['Primary', 'Secondary 1', 'Secondary 2', 'Secondary 3']);
 
     // -12 V and +12 V carry the same magnitude, so they must share a turns ratio and RMS current.
     expect(result.turnsRatios[2]).toEqual(result.turnsRatios[1]);

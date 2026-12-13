@@ -12,7 +12,7 @@
  * simulateForwardIdealWaveforms() for all three variants. `forward` is
  * kirchhoffRuntime's legacy alias for the SINGLE-switch topology, so clicking
  * "Simulated" on a Two-Switch / Active Clamp design returned three windings
- * (Primary / Demagnetization winding / Secondary 0) and turnsRatios[0] == 1,
+ * (Primary / Demagnetization winding / Secondary) and turnsRatios[0] == 1,
  * and those results were merged straight into the MAS store. (Since ABT #2209 a
  * run only previews; the design gets the windings on "Design Magnetic".)
  */

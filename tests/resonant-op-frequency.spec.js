@@ -6,7 +6,7 @@
  *  - "I know the design I want": Op. Frequency forces the drive. Two runs at two frequencies must report those two
  *    frequencies, different tank currents and different delivered output voltages: the output voltage is the tank's
  *    result there, not the target. The wizards show no field labelled "output voltage"; the delivered voltage is the
- *    secondary's square-wave amplitude, shown as the Winding 2 "Peak voltage" in the Diagnostics card's Windings
+ *    secondary's square-wave amplitude, shown as the Secondary "Peak voltage" in the Diagnostics card's Windings
  *    table (engine operating point, voltage_peak). A regression to "Vout = target" would pin it at one value.
  *  - CLLC "I know": ticking the tank overrides changes the design the engine returns.
  */
@@ -31,10 +31,10 @@ async function khFrequency(page, p) {
 async function khPrimaryRms(page, p) {
   return parseSi(await page.locator(kh(p, 'primaryRmsCurrent-value')).first().innerText(), 'A');
 }
-// Delivered output voltage: the Winding 2 cell of the Diagnostics "Peak voltage" row (volts, one decimal).
+// Delivered output voltage: the Secondary cell of the Diagnostics "Peak voltage" row (volts, one decimal).
 async function khDeliveredVout(page, p) {
   const header = page.locator(`${kh(p, 'windings')} thead th`);
-  await expect(header.nth(3), 'the Windings table column read as the output must be Winding 2').toHaveText('Winding 2');
+  await expect(header.nth(3), 'the Windings table column read as the output must be the Secondary').toHaveText('Secondary');
   const text = await page.locator(`${kh(p, 'winding-voltagePeak')} td.kh-num`).nth(1).innerText();
   const volts = Number(text);
   if (!Number.isFinite(volts)) throw new Error(`khDeliveredVout: "${text}" is not a voltage`);

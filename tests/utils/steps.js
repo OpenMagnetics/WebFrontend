@@ -95,7 +95,8 @@ export async function runMagneticAdviser(page, { timeoutMs = 180_000 } = {}) {
 /**
  * Click the select-button on advised-result row N and then commit by
  * clicking "Load Selected" (load-and-go-to-builder). The page navigates
- * back to the builder view with the chosen design loaded.
+ * back to the builder view with the chosen design loaded. On Explore the
+ * row's own button does both.
  */
 export async function selectAdvisedResult(page, index = 0) {
   return test.step(`selectAdvisedResult[${index}]`, async () => {
@@ -106,8 +107,11 @@ export async function selectAdvisedResult(page, index = 0) {
       `[data-cy$="-advise-${index}-select-button"]`
     ).first();
     await sel.waitFor({ state: 'visible', timeout: 10_000 });
+    // Explore lists the candidates in a table whose rows open directly (ABT #3582): one click, no "Load Selected".
+    const opensDirectly = await page.locator('[data-cy="MagneticBuilder-MagneticAdviser-candidates-table"]').isVisible();
     await sel.click();
     await settleAnimations(page, 250);
+    if (opensDirectly) return;
 
     const loadBtn = page.locator(
       '[data-cy="MagneticBuilder-MagneticAdviser-load-and-go-to-builder-button"]'

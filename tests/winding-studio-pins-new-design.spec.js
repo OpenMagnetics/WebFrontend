@@ -128,7 +128,7 @@ test('PINS-1: section rectangles drawn on an earlier design are not imposed on a
   }
   await page.locator('[data-cy$="-WindingStudio-section-Primary section 0"]').first().waitFor({ state: 'attached', timeout: 60000 });
   await nudgeInStudio(page, 'Primary section 0');
-  await nudgeInStudio(page, 'Secondary 0 section 0');
+  await nudgeInStudio(page, 'Secondary section 0');
   expect((await coilState(page)).pins.length, 'the nudges pinned the sections of the first design').toBeGreaterThan(0);
 
   // New Magnetic -> Single-Switch Forward, in the app (no reload: a reload empties the store and hides the bug).
