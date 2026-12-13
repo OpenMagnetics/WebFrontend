@@ -1480,6 +1480,11 @@ export default {
     .dr-container {
         padding: 0.5rem 0 1.25rem;
     }
+    /* Two bounds side by side cut their numbers: each takes a row (ABT #3605). */
+    .dr-detail-body :deep(.dwt-field:has(.dwt-group)) {
+        flex-basis: 100% !important;
+        max-width: none !important;
+    }
     .dr-detail-panel {
         --dr-gutter: 0.85rem;
     }

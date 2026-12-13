@@ -51,7 +51,7 @@ test.describe('Design flow layout', () => {
         await goToStage(page, 'verify');
         const rules = page.locator('.mfr-table tbody tr');
         await expect(rules.first()).toBeVisible({ timeout: 120000 });
-        const narrowest = Math.min(...await rules.evaluateAll((rows) => rows.map((row) => row.children[2].getBoundingClientRect().width)));
+        const narrowest = Math.min(...await rules.evaluateAll((rows) => rows.filter((row) => row.offsetParent !== null).map((row) => row.children[1].getBoundingClientRect().width)));
         expect.soft(narrowest, 'the rules text column').toBeGreaterThan(400);
 
         await goToStage(page, 'specify');

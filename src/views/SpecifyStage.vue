@@ -373,4 +373,43 @@ export default {
 .spec-error {
     color: var(--p-danger);
 }
+
+/* A phone (ABT #3605): the three ways are tabs on top, and the page takes the width. */
+@media (max-width: 767.98px) {
+    .spec {
+        display: flex;
+        flex-direction: column;
+    }
+    .spec-ways {
+        flex-direction: row;
+        padding: 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--p-gray-800);
+    }
+    .spec-way {
+        flex: 1 1 0;
+        align-items: center;
+        text-align: center;
+        padding: 0.65rem 0.25rem;
+        border-left: 0;
+        border-bottom: 2px solid transparent;
+        font-size: 0.9rem;
+    }
+    .spec-way-on {
+        border-bottom-color: var(--p-primary);
+    }
+    .spec-way-hint {
+        display: none;
+    }
+    .spec-main {
+        padding: 0.75rem 0.75rem 1.5rem;
+        overflow: visible;
+    }
+    .spec-next {
+        flex-wrap: wrap;
+    }
+    .spec-next span {
+        flex: 1 0 100%;
+    }
+}
 </style>

@@ -136,4 +136,13 @@ export default {
     color: var(--p-dark);
     font-weight: 650;
 }
+
+/* A phone: the bench is one page that scrolls, not one screen (ABT #3605). */
+@media (max-width: 767.98px) {
+    .bench-page {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+    }
+}
 </style>

@@ -105,4 +105,30 @@ export default {
     color: var(--p-gray-500);
     font-size: 0.85rem;
 }
+
+/* A phone (ABT #3605): the five stages share the width, without numbers or arrows, and the design's name goes below. */
+@media (max-width: 767.98px) {
+    .flow-stages {
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 0.35rem 0.5rem;
+    }
+    .flow-stage,
+    .flow-stage:first-of-type {
+        flex: 1 1 0;
+        min-width: 0;
+        justify-content: center;
+        padding: 0.5rem 0;
+        font-size: 0.82rem;
+        clip-path: none;
+    }
+    .flow-stage-n {
+        display: none;
+    }
+    .flow-design {
+        flex: 1 0 100%;
+        margin: 0;
+        padding: 0.2rem 0.4rem 0;
+    }
+}
 </style>
