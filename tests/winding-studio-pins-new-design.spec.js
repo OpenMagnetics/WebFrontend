@@ -75,10 +75,10 @@ async function designForwardTransformer(page, shapeFamily, shape) {
     await pick(page, '-MaterialManufacturers', 'TDK');
     await pick(page, '-MaterialNames', 'PC44');
   }
-  const windings = [[10, 'Round', '0.5 mm'], [10, 'Round', '0.25 mm'], [1, 'Foil', null]];
+  const windings = [['Primary', 10, 'Round', '0.5 mm'], ['Demagnetization winding', 10, 'Round', '0.25 mm'], ['Secondary', 1, 'Foil', null]];
   for (let index = 0; index < windings.length; index++) {
-    const [turns, type, diameter] = windings[index];
-    await page.getByRole('button', { name: `Winding ${index + 1}`, exact: true }).first().click();
+    const [name, turns, type, diameter] = windings[index];
+    await page.getByRole('button', { name, exact: true }).first().click();
     await setNumber(page, '-NumberTurns', turns);
     const wire = await page.evaluate((k) => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas.magnetic.coil.functionalDescription[k].wire, index);
     if (type === 'Round') {
