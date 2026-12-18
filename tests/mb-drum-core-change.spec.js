@@ -33,6 +33,9 @@ import { typeSi, enterLossPoints, fitSteinmetz, unitScale } from './utils/materi
 
 const FIXTURE = new URL('./fixtures/default_two_winding_pq2715.json', import.meta.url).pathname;
 const DRS_FIXTURE = new URL('./fixtures/drs4_95_two_winding_semishielded.json', import.meta.url).pathname;
+// DRUM-1 winds the PQ's 13 + 13 turns inside the drumRing's 0.525 x 0.549 mm window: the same PQ design with a
+// fine catalogue wire (Alf, 2026-12-17). The shared fixture's wire is a real 2.9 A wire that cannot fit there.
+const FINE_WIRE_FIXTURE = new URL('./fixtures/pq2715_fine_wire_for_drum.json', import.meta.url).pathname;
 // The drumRing the user picks, by its catalogue name (MAS 879685c renamed it from
 // 'DRR 1.9/0.98/0.85/0.2156/0.5488/0.2156/2.8/2.02/1.07', kept as an alias).
 const DRR = 'DR 1.9x0.98x0.85 + RI 2.8x1.07x2.02';
@@ -262,7 +265,7 @@ test.describe('drum cores in the Magnetic Builder (ABT #2410)', () => {
   test.describe.configure({ timeout: 600000 });
 
   test('DRUM-1: PQ 27/15 -> drumRing is built as the drumRing, with its turns inside its window and a 3D preview', async ({ page }, testInfo) => {
-    await loadPq(page, testInfo);
+    await loadPq(page, testInfo, FINE_WIRE_FIXTURE);
     const before = await designState(page);
     expect(before.shapeName, 'the premise: the design starts on the PQ').toBe('PQ 27/15');
     expect(before.gapping.some(([type]) => type === 'subtractive'), 'the premise: the PQ is gapped').toBe(true);

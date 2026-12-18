@@ -455,6 +455,14 @@ const LEGACY_TOPOLOGY_NAMES = {
 // name the schema rejects refuses the whole document, so the tag is dropped (with a warning).
 const REMOVED_TOPOLOGY_NAMES = ['invertingbuckboostconverter', 'halfbridgeconverter'];
 
+// The wire of a winding nobody has chosen one for: what the builder writes until a wire is picked
+// (BasicCoilSelector turns "" into it), MKF's DUMMY_SENTINEL_NAME. An empty or absent name is the
+// same state.
+const UNCHOSEN_WIRE = 'Dummy';
+function isUnchosenWire(wire) {
+    return wire == null || wire === '' || wire === UNCHOSEN_WIRE;
+}
+
 // The dimension keys each wire type defines in MAS (magnetic/wire/<type>.json). The wire
 // editor used to keep the keys of the previous type when the type was changed (a rectangular
 // wire still holding conductingDiameter, a foil holding outerDiameter), and a wire with keys
@@ -1012,6 +1020,25 @@ export async function loadMasIntoApp(doc, { masStore, stateStore, userStore, tas
         if (!autocompletedMas.magnetic.coil.sectionsDescription && savedCoilData.sectionsDescription) {
             autocompletedMas.magnetic.coil.sectionsDescription = savedCoilData.sectionsDescription;
         }
+    }
+
+    // A winding the file left without a wire (the placeholder "Dummy", MKF's DUMMY_SENTINEL_NAME, or
+    // no name at all) is completed by MKF with its stand-in, 10 um of copper that is indistinguishable
+    // from the catalogue's "Round 0.01 - Grade 1". That is not the design: it is opened as the user
+    // left it, half done, with the wire not chosen (Alf, 2026-12-17). Decided from the file's own
+    // value. The winding geometry MKF laid out with the stand-in is dropped with it, as a new design
+    // has none before its wires are chosen.
+    const unchosenWireWindings = (response.magnetic?.coil?.functionalDescription ?? [])
+        .map((winding, windingIndex) => (isUnchosenWire(winding?.wire) ? windingIndex : null))
+        .filter((windingIndex) => windingIndex != null);
+    if (unchosenWireWindings.length > 0 && autocompletedMas.magnetic?.coil?.functionalDescription != null) {
+        const coil = autocompletedMas.magnetic.coil;
+        for (const windingIndex of unchosenWireWindings) {
+            coil.functionalDescription[windingIndex].wire = UNCHOSEN_WIRE;
+        }
+        delete coil.sectionsDescription;
+        delete coil.layersDescription;
+        delete coil.turnsDescription;
     }
 
     // Before the design replaces the current one: a notice left by the previous load must not

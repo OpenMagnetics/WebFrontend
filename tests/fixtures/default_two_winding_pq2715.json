@@ -752,14 +752,14 @@
      "name": "Primary",
      "numberParallels": 1,
      "numberTurns": 13,
-     "wire": "Dummy"
+     "wire": "Litz 5x0.18 - Grade 1 - Unserved"
     },
     {
      "name": "Secondary",
      "numberTurns": 13,
      "numberParallels": 1,
      "isolationSide": "secondary",
-     "wire": "Dummy"
+     "wire": "Litz 5x0.18 - Grade 1 - Unserved"
     }
    ],
    "layersDescription": null,
