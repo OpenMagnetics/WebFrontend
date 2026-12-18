@@ -13,6 +13,8 @@
  * BENCH-7: the kind of magnetic (P5) follows the core; choosing another kind names the parts after it and narrows the
  *          core editor's families to the kind's, keeps the core until one of the kind is chosen, and leaves the
  *          classic builder unfiltered.
+ * BENCH-28: the bench offers UI, UT and PQI, which the classic builder still hides; rod, h, molded and drumSemishielded
+ *           stay hidden on both (Alf, 2026-12-19).
  * BENCH-8: one history (P6) of screens and changes: from another screen Undo returns to the bench, once more it
  *          reverts the last change, Redo puts it back; a kept screen is listed.
  * BENCH-9: focus aids (P7): a finished design opens with the structure folded and one line saying what is next; a
@@ -304,6 +306,42 @@ test.describe('Build bench', () => {
         await switchDesignFlow(page);
         await expect(page).toHaveURL(/\/magnetic_tool$/);
         await expect.poll(async () => (await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies')).length, { timeout: 60000 }).toBeGreaterThan(5);
+    });
+
+    test('BENCH-28: the bench offers UI, UT and PQI, which the classic builder hides', async ({ page }) => {
+        // Alf, 2026-12-19: UI, UT and PQI draw, wind and simulate on the bench and are offered there; the classic builder
+        // keeps hiding them (ABT #359). rod, h and molded (no catalogue shapes; their configurator comes first) and
+        // drumSemishielded (its shell) stay hidden on both, so the Moulded kind offers nothing yet.
+        const HIDDEN_IN_CLASSIC = ['MOLDED', 'ROD', 'DRUMSEMISHIELDED', 'UI', 'UT', 'PQI', 'H'];
+        await buckDesignInBuilder(page);
+        const hiddenListedInClassic = async () => {
+            const families = await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies');
+            return families.length > 5 ? families.filter((f) => HIDDEN_IN_CLASSIC.includes(f)) : null;
+        };
+        await expect.poll(hiddenListedInClassic, { timeout: 60000 }).toEqual([]);
+
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+        await openStructure(page);
+        await page.locator(`[data-cy="${MB}-Bench-Kind-change"]`).click();
+        const offered = async (kind) => {
+            const line = await page.locator(`[data-cy="${MB}-Bench-Kind-option-${kind}"] .bench-kind-option-line`).first().textContent();
+            return line.replace(/^Cores: /, '').split(', ');
+        };
+        await expect(page.locator(`[data-cy="${MB}-Bench-Kind-option-twoPieceSet"]`)).toBeEnabled({ timeout: 60000 });
+        expect(await offered('twoPieceSet')).toEqual(expect.arrayContaining(['UI', 'UT', 'PQI']));
+        const moulded = page.locator(`[data-cy="${MB}-Bench-Kind-option-moulded"]`);
+        await expect(moulded).toBeDisabled();
+        await expect(moulded).toContainText('No cores of this kind are offered in the builder yet.');
+        expect(await offered('drum')).not.toEqual(expect.arrayContaining(['ROD']));
+        expect(await offered('drum')).not.toEqual(expect.arrayContaining(['H']));
+        expect(await offered('drumAndRing')).not.toEqual(expect.arrayContaining(['DRUMSEMISHIELDED']));
+
+        // Back in the classic builder the seven are hidden again.
+        await page.locator(`[data-cy="${MB}-Bench-Kind-close"]`).click();
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/magnetic_tool$/);
+        await expect.poll(hiddenListedInClassic, { timeout: 60000 }).toEqual([]);
     });
 
     test('BENCH-8: one history of screens and changes: Undo returns to the screen, then reverts the change', async ({ page }) => {
