@@ -57,6 +57,8 @@ export default {
                 :masStore="masStore"
                 :operatingPointIndex="$stateStore.currentOperatingPoint"
                 dataTestLabel="BuildBench-MagneticBuilder"
+                :enablePinsScreen="true"
+                @editPins="$router.push({ name: 'BobbinPins' })"
                 :useVisualizers="true"
                 :enableCoil="true"
                 :readOnly="false"

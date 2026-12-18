@@ -43,6 +43,13 @@ const routes = [
         beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
     },
     {
+        // The pins of the bobbin (ABT #3611), part of Build: from Verify's "Add pins" and the bench's Arrangement.
+        path: '/build/pins',
+        name: 'BobbinPins',
+        component: () => import('../views/BobbinPinsStage.vue'),
+        beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
+    },
+    {
         // The Specify stage of the design-flow redesign (P11), on the same switch as the bench.
         path: '/specify',
         name: 'SpecifyStage',

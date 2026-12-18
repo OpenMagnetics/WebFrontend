@@ -48,11 +48,12 @@ export default {
             this.taskQueueStore.benchPartRequested(part, view);
             await this.$router.push({ name: 'BuildBench' });
         },
-        // A button of the manufacturing report: the part on the bench, the requirements, or the insulation coordinator.
+        // A button of the manufacturing report: the part on the bench, the requirements, the insulation coordinator or the pins.
         async goToRulePlace({ destination, part }) {
             if (destination === Destination.Bench) await this.goTo(part, null);
             else if (destination === Destination.Requirements) await this.$router.push({ name: 'SpecifyStage', query: { view: 'requirements' } });
             else if (destination === Destination.InsulationCoordinator) await this.$router.push({ name: 'InsulationAdviser' });
+            else if (destination === Destination.Pins) await this.$router.push({ name: 'BobbinPins' });
             else throw new Error(`Verify: unknown destination '${destination}'`);
         },
     },

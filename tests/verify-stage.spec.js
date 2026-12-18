@@ -6,7 +6,8 @@
  *        straight after a reload), the whole spec sheet with MKF's verdicts, and "Go to" opens the part on the bench.
  * VER-4: "Can it be made" (ABT #3579) is one table in plain words: the rules that could not be checked are grouped by
  *        what is missing, the passes fold into one line, no text names a vendor or prints a %f number, and "Set it in
- *        Specify" opens the requirements. On a phone each rule is a block that fits the screen.
+ *        Specify" opens the requirements, "Add pins" the pin screen (ABT #3611). On a phone each rule is a block that fits
+ *        the screen.
  * VER-5: the report is read by MKF's enums: each thing that can be missing and each quantity has its words, the values
  *        are in a person's units, and an unknown enum throws. (Needs the dev server: it imports the source module.)
  */
@@ -72,7 +73,8 @@ test.describe('Verify stage', () => {
         const pins = report.locator('[data-cy="Verify-Manufacturability-missing-BOBBIN_PINS"]');
         await expect(pins).toContainText("rules need the bobbin's pins");
         await expect(pins).toContainText('the bobbin has none');
-        await expect(pins.locator('button')).toHaveCount(0);
+        // ABT #3611: its button opens the pin screen.
+        await expect(pins.locator('button')).toHaveText('Add pins');
         const terminal = report.locator('[data-cy="Verify-Manufacturability-missing-TERMINAL_TYPE"]');
         await expect(terminal).toContainText('the terminal type');
 
@@ -102,6 +104,13 @@ test.describe('Verify stage', () => {
         await terminal.getByRole('button', { name: 'Set it in Specify' }).click();
         await expect(page).toHaveURL(/\/specify\?view=requirements$/);
         await expect(page.locator('[data-cy="Specify-requirements"]')).toBeVisible();
+
+        // ABT #3611: "Add pins" opens the pin screen.
+        await page.goBack();
+        await expect(page).toHaveURL(/\/verify$/);
+        await report.locator('[data-cy="Verify-Manufacturability-missing-BOBBIN_PINS"]').getByRole('button', { name: 'Add pins' }).click({ timeout: 120000 });
+        await expect(page).toHaveURL(/\/build\/pins$/);
+        await expect(page.locator('[data-cy="Pins"]')).toBeVisible();
     });
 
     test('VER-5: the report is read by MKF\'s enums, in a person\'s units, and an unknown one throws', async ({ page }) => {

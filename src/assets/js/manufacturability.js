@@ -20,12 +20,15 @@ export const Destination = Object.freeze({
     Bench: 'bench',
     Requirements: 'requirements',
     InsulationCoordinator: 'insulationCoordinator',
+    Pins: 'pins',
 });
 
 const bench = (part, label) => Object.freeze({ destination: Destination.Bench, part, label });
 const GO_TO_CORE = bench(BenchPart.Core, 'Go to core');
 const GO_TO_WINDINGS = bench(BenchPart.Windings, 'Go to windings');
 const GO_TO_ARRANGEMENT = bench(BenchPart.Arrangement, 'Go to arrangement');
+const ADD_PINS = Object.freeze({ destination: Destination.Pins, label: 'Add pins' });
+const ASSIGN_PINS = Object.freeze({ destination: Destination.Pins, label: 'Assign pins' });
 const SET_IN_SPECIFY = Object.freeze({ destination: Destination.Requirements, label: 'Set it in Specify' });
 
 // Per rule: what is wrong when it fails or warns, its short name in a list, and where it is put right. A rule whose
@@ -60,8 +63,8 @@ const MISSING = Object.freeze({
     CORE: { need: 'the core', state: 'no core yet', goTo: GO_TO_CORE },
     COIL: { need: 'the windings', state: 'no windings yet', goTo: GO_TO_WINDINGS },
     WOUND_COIL: { need: 'the coil wound', state: 'not wound yet', goTo: GO_TO_ARRANGEMENT },
-    BOBBIN_PINS: { need: "the bobbin's pins", state: 'the bobbin has none' },
-    PIN_ASSIGNMENT: { need: 'the pin of each winding end', state: 'not assigned', goTo: bench(BenchPart.Windings, 'Assign pins') },
+    BOBBIN_PINS: { need: "the bobbin's pins", state: 'the bobbin has none', goTo: ADD_PINS },
+    PIN_ASSIGNMENT: { need: 'the pin of each winding end', state: 'not assigned', goTo: ASSIGN_PINS },
     BOBBIN_MATERIAL: { need: "the bobbin's material", state: 'not stated' },
     BOBBIN_WINDOW: { need: "the bobbin's winding window", state: 'not stated' },
     BOBBIN_BASE: { need: "the toroid's base", state: 'not stated' },
