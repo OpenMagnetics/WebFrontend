@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { isBench } from '../assets/js/designFlow.js'
+import { PreviewFeature, isPreviewFeatureOn } from '../assets/js/previewFeatures.js'
 import { useStateStore } from '../stores/state'
 import { useLocalDesignsStore } from '../stores/localDesigns'
 
@@ -47,7 +48,11 @@ const routes = [
         path: '/build/pins',
         name: 'BobbinPins',
         component: () => import('../views/BobbinPinsStage.vue'),
-        beforeEnter: () => (isBench() ? true : { path: '/magnetic_tool' }),
+        // A preview behind a switch in Settings (Alf, 2026-12-19): switched off, Build opens instead.
+        beforeEnter: () => {
+            if (!isBench()) return { path: '/magnetic_tool' };
+            return isPreviewFeatureOn(PreviewFeature.BobbinPins) ? true : { name: 'BuildBench' };
+        },
     },
     {
         // The Specify stage of the design-flow redesign (P11), on the same switch as the bench.

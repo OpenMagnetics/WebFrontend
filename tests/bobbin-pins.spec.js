@@ -6,8 +6,9 @@
  *         it had no connections), a winding ending per strand is refused, MKF's assignment is taken by winding name.
  * PINS-2: the engine lists the catalogue bobbins of ETD 39 with the pins MKF placed (the Norwe formers of MAS 3.1),
  *         and adds typed pins to a bobbin: the pins MKF placed, in two rows the typed distance apart.
- * PINS-3: the screen on a designed buck: without the switch it opens the classic tool; with it, Arrangement on the
- *         bench opens it, the design's own
+ * PINS-3: the screen on a designed buck: without the design-flow switch it opens the classic tool; it is a preview
+ *         off by default (no bench button, its address opens Build) until switched on in Settings; then Verify's
+ *         "Add pins" and Arrangement on the bench open it, the design's own
  *         bobbin gets typed pins, they are drawn seen from the pins, "Assign in the usual order" puts every winding
  *         end on a pin, and pressing a pin moves the chosen end to it.
  */
@@ -114,10 +115,43 @@ test.describe('Pins of the bobbin', () => {
         await adviseAllWiresAndWait(page);
         await switchDesignFlow(page);
         await expect(page).toHaveURL(/\/build$/);
-        // Arrangement on the bench opens the pin screen.
+
+        // The screen is a preview behind a switch in Settings, off by default: no button on the bench, and its
+        // address opens Build.
         const arrangement = page.locator('[data-cy="BuildBench-MagneticBuilder-Bench-node-arrangement"]');
-        if (await arrangement.getAttribute('aria-expanded') !== 'true') await arrangement.click();
-        await page.locator('[data-cy="BuildBench-MagneticBuilder-Bench-pins-button"]').click({ timeout: 60000 });
+        const pinsButton = page.locator('[data-cy="BuildBench-MagneticBuilder-Bench-pins-button"]');
+        const openArrangement = async () => {
+            await expect(arrangement).toBeVisible({ timeout: 60000 });
+            if (await arrangement.getAttribute('aria-expanded') !== 'true') await arrangement.click();
+            await expect(arrangement).toHaveAttribute('aria-expanded', 'true');
+        };
+        await openArrangement();
+        await expect(page.locator('[data-cy="BuildBench-MagneticBuilder-Bench-editor-arrangement"]')).toBeVisible({ timeout: 60000 });
+        await expect(pinsButton).toHaveCount(0);
+        await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/build/pins'));
+        await expect(page).toHaveURL(/\/build$/);
+
+        // Switched on in Settings.
+        await page.locator('[data-cy="Header-settings-button"]').click();
+        const pinsSwitch = page.locator('[data-cy="Header-Settings-Modal-pins-screen-switch"]');
+        await expect(pinsSwitch).not.toBeChecked();
+        await pinsSwitch.check();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-cy="Header-SettingsModal"]')).toHaveCount(0);
+        expect(await page.evaluate(() => localStorage.getItem('om.preview.bobbinPins'))).toBe('on');
+
+        // Verify's "Add pins" opens the screen.
+        await page.locator('[data-cy="DesignFlow-stage-verify"]').click();
+        const missingPins = page.locator('[data-cy="Verify-Manufacturability-missing-BOBBIN_PINS"]');
+        await missingPins.getByRole('button', { name: 'Add pins' }).click({ timeout: 120000 });
+        await expect(page).toHaveURL(/\/build\/pins$/);
+        await expect(page.locator('[data-cy="Pins"]')).toBeVisible({ timeout: 120000 });
+
+        // Arrangement on the bench opens it too.
+        await page.locator('[data-cy="DesignFlow-stage-build"]').click();
+        await expect(page).toHaveURL(/\/build$/);
+        await openArrangement();
+        await pinsButton.click({ timeout: 60000 });
         await expect(page).toHaveURL(/\/build\/pins$/);
         await expect(page.locator('[data-cy="Pins"]')).toBeVisible({ timeout: 120000 });
         await expect(page.locator('[data-cy="Pins-catalogue-count"]')).toBeVisible({ timeout: 60000 });

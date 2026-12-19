@@ -29,7 +29,8 @@ export default {
     },
     methods: {
         async open(stage) {
-            if (stage.key === this.current) return;
+            // The stage's own page does nothing; a page within the stage (Build's pin screen) goes to the stage's page.
+            if (stage.key === this.current && this.$route.path === stage.route) return;
             await this.$router.push(`${import.meta.env.BASE_URL}${stage.route.slice(1)}`);
         },
     },

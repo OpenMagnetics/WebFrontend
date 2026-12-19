@@ -13,6 +13,8 @@ import { waitForMkf, applyRealWindingGeometrySetting } from 'WebSharedComponents
 // In the plain block, not <script setup>: data() and methods below use these,
 // and an Options API member cannot see a <script setup> binding.
 import { BUILDER_LAYOUTS, layoutLabels, isKnownLayout } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/index.js'
+import { PreviewFeature, isPreviewFeatureOn, setPreviewFeature } from '../../../assets/js/previewFeatures.js'
+import { isBench } from '../../../assets/js/designFlow.js'
 
 
 export default {
@@ -87,6 +89,10 @@ export default {
                 throw new Error(`Unknown builder layout "${chosen}"`);
             }
             this.magneticBuilderSettingsStore.layout = chosen;
+            this.settingsChanged = true;
+        },
+        onPinsScreenToggled() {
+            setPreviewFeature(PreviewFeature.BobbinPins, !this.pinsScreenOn);
             this.settingsChanged = true;
         },
         onSettingChanged(setting) {
@@ -204,6 +210,13 @@ export default {
         }
     },
     computed: {
+        // The previews belong to the new design flow; the classic builder does not list them.
+        inDesignFlow() {
+            return isBench();
+        },
+        pinsScreenOn() {
+            return isPreviewFeatureOn(PreviewFeature.BobbinPins);
+        },
         // Helper to add "Automatic" option for winding losses when manual mode is off
         skinEffectOptions() {
             if (!this.modelSettingsStore.coilEnableUserWindingLossesModels) {
@@ -807,6 +820,28 @@ export default {
                         <small v-if="engineSettingError || engineDiagnosticsStore.settingsError" data-cy="Settings-Modal-engine-setting-error" class="text-danger d-block mt-1">
                             {{ engineSettingError || engineDiagnosticsStore.settingsError }}
                         </small>
+                    </div>
+
+                    <!-- Previews: features released behind a switch while they are tried (Alf, 2026-12-19). -->
+                    <div v-if="inDesignFlow" class="mb-3">
+                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Previews</h6>
+
+                        <div class="setting-item d-flex justify-content-between align-items-center py-2">
+                            <div>
+                                <span class="text-white">Pin screen</span>
+                                <small class="text-white d-block" style="opacity: 0.7">The pins of the bobbin and the pin of each winding end, from Verify and from the bench's Arrangement. Kept in this browser</small>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input
+                                    :data-cy="dataTestLabel + '-Settings-Modal-pins-screen-switch'"
+                                    class="form-check-input custom-switch"
+                                    type="checkbox"
+                                    role="switch"
+                                    :checked="pinsScreenOn"
+                                    @change="onPinsScreenToggled()"
+                                >
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Developer Section -->

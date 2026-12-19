@@ -10,6 +10,7 @@ import DesignFlowStages from '../components/DesignFlowStages.vue'
 import { useTaskQueueStore } from '../stores/taskQueue'
 import { useLocalDesignsStore } from '../stores/localDesigns'
 import { startFromRequirements } from '../assets/js/designStarts.js'
+import { PreviewFeature, isPreviewFeatureOn } from '../assets/js/previewFeatures.js'
 
 /**
  * The Build stage of the design-flow redesign, on the design open in this browser (the same MAS the
@@ -31,6 +32,10 @@ export default {
         },
         designName() {
             return this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser';
+        },
+        // The pin screen is a preview, on only when switched on in Settings (Alf, 2026-12-19).
+        pinsScreenOn() {
+            return isPreviewFeatureOn(PreviewFeature.BobbinPins);
         },
     },
     methods: {
@@ -57,7 +62,7 @@ export default {
                 :masStore="masStore"
                 :operatingPointIndex="$stateStore.currentOperatingPoint"
                 dataTestLabel="BuildBench-MagneticBuilder"
-                :enablePinsScreen="true"
+                :enablePinsScreen="pinsScreenOn"
                 @editPins="$router.push({ name: 'BobbinPins' })"
                 :useVisualizers="true"
                 :enableCoil="true"

@@ -4,6 +4,7 @@
  * headlines, numbers in a person's units, and the place to go. No rule is judged here, and no text of MKF is read.
  */
 import { BenchPart } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/benchStructure.js';
+import { PreviewFeature, isPreviewFeatureOn } from './previewFeatures.js';
 
 // MKF ManufacturabilityStatus.
 export const ManufacturabilityStatus = Object.freeze({
@@ -29,6 +30,11 @@ const GO_TO_WINDINGS = bench(BenchPart.Windings, 'Go to windings');
 const GO_TO_ARRANGEMENT = bench(BenchPart.Arrangement, 'Go to arrangement');
 const ADD_PINS = Object.freeze({ destination: Destination.Pins, label: 'Add pins' });
 const ASSIGN_PINS = Object.freeze({ destination: Destination.Pins, label: 'Assign pins' });
+// The pin screen is a preview behind a switch in Settings (Alf, 2026-12-19): off, the pin rules go where they went
+// before it (no button for the bobbin's pins, the bench's windings for the assignment).
+const pinsScreen = () => isPreviewFeatureOn(PreviewFeature.BobbinPins);
+const ADD_PINS_IF_PREVIEWED = () => (pinsScreen() ? ADD_PINS : null);
+const ASSIGN_PINS_IF_PREVIEWED = () => (pinsScreen() ? ASSIGN_PINS : bench(BenchPart.Windings, 'Assign pins'));
 const SET_IN_SPECIFY = Object.freeze({ destination: Destination.Requirements, label: 'Set it in Specify' });
 
 // Per rule: what is wrong when it fails or warns, its short name in a list, and where it is put right. A rule whose
@@ -63,8 +69,8 @@ const MISSING = Object.freeze({
     CORE: { need: 'the core', state: 'no core yet', goTo: GO_TO_CORE },
     COIL: { need: 'the windings', state: 'no windings yet', goTo: GO_TO_WINDINGS },
     WOUND_COIL: { need: 'the coil wound', state: 'not wound yet', goTo: GO_TO_ARRANGEMENT },
-    BOBBIN_PINS: { need: "the bobbin's pins", state: 'the bobbin has none', goTo: ADD_PINS },
-    PIN_ASSIGNMENT: { need: 'the pin of each winding end', state: 'not assigned', goTo: ASSIGN_PINS },
+    BOBBIN_PINS: { need: "the bobbin's pins", state: 'the bobbin has none', goTo: ADD_PINS_IF_PREVIEWED },
+    PIN_ASSIGNMENT: { need: 'the pin of each winding end', state: 'not assigned', goTo: ASSIGN_PINS_IF_PREVIEWED },
     BOBBIN_MATERIAL: { need: "the bobbin's material", state: 'not stated' },
     BOBBIN_WINDOW: { need: "the bobbin's winding window", state: 'not stated' },
     BOBBIN_BASE: { need: "the toroid's base", state: 'not stated' },
@@ -143,7 +149,7 @@ export function readManufacturabilityReport(report) {
         }
         const { need, state, goTo } = entryOf(MISSING, missing, 'missing item');
         return {
-            missing, ruleIds, state, goTo: goTo ?? null,
+            missing, ruleIds, state, goTo: (typeof goTo === 'function' ? goTo() : goTo) ?? null,
             headline: ruleIds.length === 1 ? `1 rule needs ${need}` : `${ruleIds.length} rules need ${need}`,
             detail: sentence(names.join(', ')),
         };
