@@ -29,6 +29,10 @@
  * BENCH-26: a planar coil's insulation typed just before the switch is the one the bench winds (ABT #2998).
  * BENCH-27: in a design whose core is picked by hand before its wires, no wind stays pending, so Simulate by hand
  *          simulates (ABT #2998, #3499).
+ * BENCH-29: the next step's button does the step when its editor is open already (suggests the core, then the wires); a
+ *           design that passes lists what was checked; one that fails is not "set": the next step names what fails and
+ *           opens it, and the failing part has no tick (ABT #3920).
+ * BENCH-30: a coil the engine refuses to wind is a failing row and is said on the canvas, until it winds again (ABT #3920).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -434,6 +438,78 @@ test.describe('Build bench', () => {
         await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toHaveClass(/bench-focus/);
         await expect.poll(() => page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`).evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5');
         expect(await page.evaluate(() => localStorage.getItem('om.focusMode'))).toBe('on');
+    });
+
+    test('BENCH-29: the next step does what it says, and names what fails instead of calling the design set', async ({ page }) => {
+        await openWizardInSpecify(page, getWizard('buck'));
+        await designMagneticToBench(page);
+        const next = page.locator(`[data-cy="${MB}-Bench-Next"]`);
+        const button = page.locator(`[data-cy="${MB}-Bench-Next-button"]`);
+        const node = (part) => page.locator(`[data-cy="${MB}-Bench-node-${part}"]`);
+        // The core's editor is open on arrival: the button suggests a core, it does not "open" what is on screen.
+        await expect(node('core')).toHaveAttribute('aria-expanded', 'true', { timeout: 30000 });
+        await expect(button).toHaveText('Suggest a core');
+        await button.click();
+        await expect(node('core')).toHaveAttribute('data-set', 'true', { timeout: 120000 });
+        await expect(next).toContainText('choose a wire');
+        if (await node('windings').getAttribute('aria-expanded') !== 'true') await button.click();
+        await expect(button).toHaveText('Suggest the wires', { timeout: 60000 });
+        await button.click();
+        await expect(next).toContainText('Every part is set', { timeout: 120000 });
+
+        // What the engine checked is listed although it passed, with its number.
+        await button.click();
+        const row = (id) => page.locator(`[data-cy="${MB}-Bench-SpecSheet-row-${id}"]`);
+        for (const check of ['saturation', 'fit']) {
+            await expect(row(`check-${check}`)).toHaveAttribute('data-verdict', 'pass', { timeout: 60000 });
+        }
+        // This wire states no temperature limit, so MKF did not check it: one row says so, and none says it passed.
+        await expect(page.locator(`[data-cy="${MB}-Bench-SpecSheet-body"] [data-code="WINDING_TEMPERATURE_LIMIT_NOT_STATED"]`)).toHaveCount(1);
+        await expect(row('check-temperature')).toHaveCount(0);
+        await expect(row('check-saturation')).toContainText(/T/);
+
+        // Turns that cannot fit: the bench says so, and its button opens the part.
+        await openStructure(page);
+        await node('windings').click();
+        const turns = numberInput(page.locator(`[data-cy="${MB}-Bench-editor-windings"] [data-cy$="-NumberTurns-container"]`).first());
+        await turns.click({ clickCount: 3 });
+        await turns.fill('60');
+        await turns.press('Tab');
+        await expect(next).toContainText(/fail/i, { timeout: 90000 });
+        await expect(next).not.toContainText('Every part is set');
+        await expect(node('arrangement')).toHaveAttribute('data-fails', 'true');
+        await expect(node('arrangement')).not.toHaveClass(/bench-node-done/);
+        await expect(row('check-fit')).toHaveCount(0);
+        await expect(button).toHaveText(/^Go to /);
+        const part = (await button.textContent()).replace('Go to ', '').trim();
+        await button.click();
+        await expect(node(part)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('BENCH-30: a coil the engine refuses is a failing row and is said on the canvas, until it winds again', async ({ page }) => {
+        await openWizardInSpecify(page, getWizard('buck'));
+        await designMagneticToBench(page);
+        await adviseOnBench(page);
+        const next = page.locator(`[data-cy="${MB}-Bench-Next"]`);
+        const refused = page.locator(`[data-cy="${MB}-Bench-refused"]`);
+        await expect(next).toContainText('Every part is set', { timeout: 60000 });
+        // The engine refuses to wind a wire its catalogue does not hold; the design's own wire winds again.
+        const own = await page.evaluate(`JSON.stringify(${store('mas')}.mas.magnetic.coil.functionalDescription[0].wire)`);
+        const useWire = (wire) => page.evaluate((wire) => {
+            const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+            const winding = pinia._s.get('mas').mas.magnetic.coil.functionalDescription[0];
+            winding.wire = wire;
+            winding.numberTurns += 1;
+            pinia._s.get('magneticBuilderTaskQueue').numberTurnsUpdated(true, winding.numberTurns);
+        }, wire);
+        await useWire('No such wire');
+        await expect(refused).toContainText('No such wire', { timeout: 60000 });
+        await expect(next).toContainText('The engine refused this coil');
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`)).toHaveAttribute('data-fails', 'true');
+
+        await useWire(JSON.parse(own));
+        await expect(refused).toHaveCount(0, { timeout: 60000 });
+        await expect(next).not.toContainText('refused');
     });
 
     test('BENCH-10: with no design open, the bench leads to the converters of Specify', async ({ page }) => {
