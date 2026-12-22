@@ -22,7 +22,6 @@ import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '/src/stores/taskQueue'
 import { useStateStore } from '/src/stores/state'
 import { useUserStore } from '/src/stores/user'
-import { useCloudDesignStore } from '/src/stores/cloudDesign'
 import { loadMasIntoApp } from '/src/services/loadMasIntoApp'
 
 export const MAS_HANDOFF_SENDERS = Object.freeze({ henry: 'Henry' })
@@ -61,8 +60,8 @@ export function installMasHandoff(router) {
       if (data.mas == null || typeof data.mas !== 'object' || Array.isArray(data.mas)) {
         throw new Error(`${sender} sent no MAS document (the message's "mas" is ${data.mas === null ? 'null' : Array.isArray(data.mas) ? 'a list' : typeof data.mas}).`)
       }
-      // A design handed over is a new working design, never the linked cloud one.
-      useCloudDesignStore().unlink()
+      // A design handed over is a new working design, never the linked cloud one: the load ends the
+      // link when it replaces the open design.
       await loadMasIntoApp(JSON.parse(JSON.stringify(data.mas)), {
         masStore: useMasStore(),
         stateStore: useStateStore(),

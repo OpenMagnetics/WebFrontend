@@ -34,13 +34,22 @@ export const useLocalDesignsStore = defineStore('localDesigns', () => {
     // Where a design reopened from Continue goes once the engine loader hands it over (a route location), or null.
     const pendingStage = ref(null);
 
+    // Saves the edits the autosave still holds (set by localAutosave.js). Called before another design becomes
+    // the open one, or those edits would be lost (ABT #3857).
+    let savePending = () => {};
+    function onLeavingDesign(save) {
+        savePending = save;
+    }
+
     function write(list, id) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ designs: list, currentId: id }));
     }
 
     /** The open design is a new one: the next save starts a new entry, and the previous one stays as it was. */
     function startNew() {
+        savePending();
         currentId.value = null;
+        designs.value = read().designs;
         write(designs.value, null);
     }
 
@@ -52,7 +61,8 @@ export const useLocalDesignsStore = defineStore('localDesigns', () => {
         const id = currentId.value ?? `design-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const { outputs, ...mas } = entry.mas;
         const saved = { id, name: entry.name, stage: entry.stage, savedAt: Date.now(), mas };
-        let list = [saved, ...designs.value.filter((d) => d.id !== id)].slice(0, MAX_DESIGNS);
+        // From storage, not from this tab's list: another tab may have kept designs since (ABT #3857).
+        let list = [saved, ...read().designs.filter((d) => d.id !== id)].slice(0, MAX_DESIGNS);
         while (true) {
             try {
                 write(list, id);
@@ -71,20 +81,27 @@ export const useLocalDesignsStore = defineStore('localDesigns', () => {
         saveError.value = null;
     }
 
-    /** Makes a kept design the open one (its MAS is returned for loading). */
-    function open(id) {
+    /** A kept design. */
+    function find(id) {
         const design = designs.value.find((d) => d.id === id);
         if (design == null) throw new Error(`No design '${id}' is kept in this browser`);
-        currentId.value = id;
-        write(designs.value, id);
         return design;
     }
 
+    /** Makes a kept design the open one: the next save goes to its entry. */
+    function open(id) {
+        find(id);
+        savePending();
+        currentId.value = id;
+        designs.value = read().designs;
+        write(designs.value, id);
+    }
+
     function forget(id) {
-        designs.value = designs.value.filter((d) => d.id !== id);
+        designs.value = read().designs.filter((d) => d.id !== id);
         if (currentId.value === id) currentId.value = null;
         write(designs.value, currentId.value);
     }
 
-    return { designs, currentId, saveError, pendingStage, startNew, saveCurrent, open, forget };
+    return { designs, currentId, saveError, pendingStage, onLeavingDesign, startNew, saveCurrent, find, open, forget };
 });

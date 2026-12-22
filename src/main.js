@@ -26,6 +26,7 @@ import { initKirchhoffWorker } from 'WebSharedComponents/assets/js/kirchhoffRunt
 import VueLatex from 'vatex'
 import { checkAndClearOutdatedStores, getVersionedWasmUrl } from '/src/stores/storeVersioning'
 import { useConsoleStore } from '/src/stores/console'
+import { unlinkCloudDesignWhenReplaced } from '/src/stores/cloudDesign'
 import { useEngineDiagnosticsStore, drainEngineLogAfterCoreLossCalculations, logSimulationFindings } from '/src/stores/engineDiagnostics'
 import { setNoticeSink } from 'WebSharedComponents/assets/js/notices.js'
 import { installKirchhoffHandoff } from '/src/composables/kirchhoffHandoff'
@@ -109,6 +110,7 @@ pinia.use(piniaActionGuard)
 pinia.use(piniaPluginPersistedstate)
 pinia.use(drainEngineLogAfterCoreLossCalculations)
 pinia.use(logSimulationFindings)
+pinia.use(unlinkCloudDesignWhenReplaced)
 // The builder's and the visualizers' warnings and errors go to the Engine log, never above or
 // inside the cards (Alf, 2026-10-22).
 setNoticeSink((level, source, message, more) => useEngineDiagnosticsStore(pinia).addRecord(level, source, message, more))

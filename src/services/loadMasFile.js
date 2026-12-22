@@ -12,7 +12,8 @@ function readText(file) {
     });
 }
 
-/** `context`: { masStore, stateStore, userStore, taskQueueStore, cloudDesignStore, router }. */
+/** `context`: { masStore, stateStore, userStore, taskQueueStore, router }; optional
+ * `beforeReplace`, see loadMasIntoApp. */
 export async function loadMasFile(file, context) {
     const text = await readText(file);
     let mas;
@@ -25,8 +26,8 @@ export async function loadMasFile(file, context) {
     // link) untouched.
     const notMas = describeNonMasDocument(mas);
     if (notMas != null) throw new Error(`This file is not a MAS design: ${notMas}`);
-    // A file import is a new working design, not the linked cloud one.
-    context.cloudDesignStore.unlink();
+    // A file import is a new working design, not the linked cloud one: the load ends the link when it
+    // replaces the open design.
     await loadMasIntoApp(mas, {
         masStore: context.masStore,
         stateStore: context.stateStore,
@@ -34,5 +35,6 @@ export async function loadMasFile(file, context) {
         taskQueueStore: context.taskQueueStore,
         router: context.router,
         route: context.router.currentRoute.value,
+        beforeReplace: context.beforeReplace,
     });
 }

@@ -52,18 +52,26 @@ export async function startFromFile(ctx) {
 
 /** Opens a design kept in this browser, on the stage it was left on. */
 export async function continueDesign(ctx, id) {
-    const kept = ctx.localDesigns.open(id);
+    const kept = ctx.localDesigns.find(id);
     if (!(kept.stage in STAGE_ROUTES)) throw new Error(`The kept design was left on an unknown stage '${kept.stage}'`);
     // The load goes through the engine loader, which then opens the tool: the router sends it to this stage instead.
     ctx.localDesigns.pendingStage = STAGE_ROUTES[kept.stage];
-    await loadMasIntoApp(JSON.parse(JSON.stringify(kept.mas)), {
-        masStore: ctx.masStore,
-        stateStore: ctx.stateStore,
-        userStore: ctx.userStore,
-        taskQueueStore: ctx.taskQueueStore,
-        router: ctx.router,
-        route: ctx.router.currentRoute.value,
-    });
+    try {
+        await loadMasIntoApp(JSON.parse(JSON.stringify(kept.mas)), {
+            masStore: ctx.masStore,
+            stateStore: ctx.stateStore,
+            userStore: ctx.userStore,
+            taskQueueStore: ctx.taskQueueStore,
+            router: ctx.router,
+            route: ctx.router.currentRoute.value,
+            // Until then the open design is still the one being kept: were the kept one current already, a
+            // load that fails would leave the open design saving over it (ABT #3857).
+            beforeReplace: () => ctx.localDesigns.open(id),
+        });
+    } catch (error) {
+        ctx.localDesigns.pendingStage = null;
+        throw error;
+    }
 }
 
 export function whenSaved(time) {

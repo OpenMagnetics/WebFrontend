@@ -877,7 +877,11 @@ export async function giveCoreTheTypeOfItsFamily(mas, corrections, taskQueueStor
     console.warn(`Imported MAS: ${message}`);
 }
 
-export async function loadMasIntoApp(doc, { masStore, stateStore, userStore, taskQueueStore, router, route }) {
+/**
+ * `beforeReplace`, when given, is called once the document has been accepted, just before it replaces the open
+ * design. A document that is refused never gets there, and the open design stays as it was.
+ */
+export async function loadMasIntoApp(doc, { masStore, stateStore, userStore, taskQueueStore, router, route, beforeReplace }) {
     const notMas = describeNonMasDocument(doc);
     if (notMas != null) {
         throw new Error(`This file is not a MAS design: ${notMas}`);
@@ -1076,6 +1080,7 @@ export async function loadMasIntoApp(doc, { masStore, stateStore, userStore, tas
         refusedCoreMaterial.clear(masStore.$id);
     }
 
+    beforeReplace?.();
     masStore.resetMas();
     // A loaded file is a new design: section rectangles drawn in the Winding Studio on the previous one
     // (kept by section name) must not be re-imposed on its winds (ABT #2301).

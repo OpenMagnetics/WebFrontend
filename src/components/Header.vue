@@ -212,7 +212,6 @@ export default {
                 stateStore: this.$stateStore,
                 userStore: this.$userStore,
                 taskQueueStore: this.taskQueueStore,
-                cloudDesignStore: this.cloudDesignStore,
                 router: this.$router,
             }).catch((error) => {
                 // Every failure is reported to the USER, not only to the console: a file that

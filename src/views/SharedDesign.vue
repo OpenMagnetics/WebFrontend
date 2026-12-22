@@ -4,7 +4,6 @@ import Footer from '../components/Footer.vue'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '../stores/taskQueue'
 import { useAuthStore } from '../stores/auth'
-import { useCloudDesignStore } from '../stores/cloudDesign'
 import api from '../services/accountApi'
 import { loadMasIntoApp } from '../services/loadMasIntoApp'
 import { download } from 'WebSharedComponents/assets/js/utils.js'
@@ -20,7 +19,6 @@ export default {
             masStore: useMasStore(),
             taskQueueStore: useTaskQueueStore(),
             authStore: useAuthStore(),
-            cloudDesignStore: useCloudDesignStore(),
             shared: null,
             loading: true,
             busy: false,
@@ -45,9 +43,8 @@ export default {
         async openInApp() {
             this.busy = true;
             try {
-                // Opening a shared design starts a fresh local copy — never
-                // linked to the sharer's cloud design.
-                this.cloudDesignStore.unlink();
+                // Opening a shared design starts a fresh local copy, never linked to an account
+                // design: the load ends the link when it replaces the open design.
                 await loadMasIntoApp(JSON.parse(JSON.stringify(this.shared.mas)), {
                     masStore: this.masStore,
                     stateStore: this.$stateStore,

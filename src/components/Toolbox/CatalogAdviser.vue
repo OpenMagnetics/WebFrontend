@@ -8,6 +8,7 @@ import { currentSignRefusalOf, CurrentSignCalculation } from 'WebSharedComponent
 import CurrentSignOffer from 'WebSharedComponents/Common/CurrentSignOffer.vue'
 import Advise from './CatalogAdviser/Advise.vue'
 import { useCatalogStore } from '../../stores/catalog'
+import { useCloudDesignStore } from '../../stores/cloudDesign'
 import { useAuthStore } from '../../stores/auth'
 import { fetchCmcCatalogLines, CatalogSignInRequired } from '../../services/cmcCatalog'
 import CatalogSignIn from './CatalogSignIn.vue'
@@ -185,13 +186,18 @@ export default {
             this.$stateStore.setCurrentToolSubsection("magneticBuilder");
             this.$emit("canContinue", true);
         },
-        viewMagnetic(index) {
+        // A catalogue part is another design than the account design that may be linked (ABT #3857).
+        openAdvise(index) {
             this.masStore.mas = this.catalogStore.advises[index].mas
+            useCloudDesignStore().unlink();
+        },
+        viewMagnetic(index) {
+            this.openAdvise(index);
             this.$stateStore.setCurrentToolSubsection("magneticViewer");
             this.$emit("canContinue", true);
         },
         editMagnetic(index) {
-            this.masStore.mas = this.catalogStore.advises[index].mas
+            this.openAdvise(index);
             this.$stateStore.setCurrentToolSubsection("magneticBuilder");
             this.$emit("canContinue", true);
         },

@@ -192,7 +192,6 @@ export default {
             this.busyId = design.id;
             try {
                 const { data } = await api.get(`/designs/${design.id}`);
-                this.cloudDesignStore.link(data);
                 await loadMasIntoApp(data.mas, {
                     masStore: this.masStore,
                     stateStore: this.$stateStore,
@@ -201,6 +200,9 @@ export default {
                     router: this.$router,
                     route: this.$route,
                 });
+                // Only once it is the open design: a design that fails to open must not take the link
+                // from the one still open, or Save would write that one over it (ABT #3857).
+                this.cloudDesignStore.link(data);
             } catch (error) {
                 console.error(error);
                 this.error = "Could not open the design: " + apiErrorText(error);

@@ -7,6 +7,19 @@ import { masForSaving } from '../services/masNulls'
 // concurrency via If-Match) instead of piling up duplicates. Persisted under
 // its own key — deliberately NOT in storeVersioning's wipe list, like
 // customParts, so the link survives version-bump wipes.
+/**
+ * Pinia plugin: a design that replaces the open one is not the linked account design, so the link ends when the
+ * mas store is reset. Every new design (New, the wizards' hand-off, a loaded file, a shared design) starts with
+ * resetMas; without this, Save wrote the new design over the account design opened before it (ABT #3857).
+ * My Designs links the design it opens after the load.
+ */
+export function unlinkCloudDesignWhenReplaced({ store, pinia }) {
+    if (store.$id !== 'mas') return;
+    store.$onAction(({ name, after }) => {
+        if (name === 'resetMas') after(() => useCloudDesignStore(pinia).unlink());
+    });
+}
+
 export const useCloudDesignStore = defineStore("cloudDesign", {
     state: () => {
         return {

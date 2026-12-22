@@ -10,7 +10,6 @@ import OperatingPoints from '../components/Toolbox/OperatingPoints.vue'
 <script>
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '../stores/taskQueue'
-import { useCloudDesignStore } from '../stores/cloudDesign'
 import { WIZARD_GROUPS } from '../components/Wizards/wizardCatalog'
 import { loadMasFile } from '../services/loadMasFile'
 import { useLocalDesignsStore } from '../stores/localDesigns'
@@ -39,7 +38,6 @@ export default {
         return {
             masStore: useMasStore(),
             taskQueueStore: useTaskQueueStore(),
-            cloudDesignStore: useCloudDesignStore(),
             WAYS,
             SpecifyWay,
             WIZARD_GROUPS,
@@ -109,20 +107,17 @@ export default {
             if (file == null) return;
             this.loadingFile = file.name;
             this.fileError = null;
-            // The loaded design is a new one in Continue; the one open before stays kept.
-            const before = useLocalDesignsStore().currentId;
             try {
-                useLocalDesignsStore().startNew();
                 await loadMasFile(file, {
                     masStore: this.masStore,
                     stateStore: this.$stateStore,
                     userStore: this.$userStore,
                     taskQueueStore: this.taskQueueStore,
-                    cloudDesignStore: this.cloudDesignStore,
                     router: this.$router,
+                    // The loaded design is a new one in Continue; the one open before stays kept.
+                    beforeReplace: () => useLocalDesignsStore().startNew(),
                 });
             } catch (error) {
-                if (before != null) useLocalDesignsStore().open(before);
                 this.fileError = `Could not open this file: ${error?.message ?? String(error)}`;
             } finally {
                 this.loadingFile = null;

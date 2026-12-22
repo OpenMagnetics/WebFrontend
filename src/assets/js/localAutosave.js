@@ -1,7 +1,9 @@
 // Keeps the open design in this browser for the design flow's Continue menu (design-flow P15; store:
-// src/stores/localDesigns.js). It saves when the design changes (every state the builder's history records)
-// and when the user moves to another stage, a couple of seconds after the last of them, only while the flow is
-// on and a design is open.
+// src/stores/localDesigns.js). It saves when the design changes (every state the builder's history records,
+// and every edit of its requirements and operating points) and when the user moves to another stage, a couple of
+// seconds after the last of them, or at once when another design is about to be opened; only while the flow is on
+// and a design is open.
+import { watch } from 'vue'
 import { isBench } from './designFlow.js'
 import { useLocalDesignsStore } from '/src/stores/localDesigns.js'
 import { useHistoryStore } from '/MagneticBuilder/src/stores/history'
@@ -34,6 +36,8 @@ export function startLocalAutosave(router) {
     const designs = useLocalDesignsStore();
     const stateStore = useStateStore();
     let timer = null;
+    // Where the open design was last worked on: a save that comes due on a page that is no stage (Home) uses it.
+    let lastStage = null;
 
     const stageNow = () => {
         const route = router.currentRoute.value;
@@ -45,7 +49,7 @@ export function startLocalAutosave(router) {
     const save = () => {
         timer = null;
         if (!isBench() || !stateStore.isAnyDesignLoaded()) return;
-        const stage = stageNow();
+        const stage = stageNow() ?? lastStage;
         if (stage == null) return;
         const mas = useMasStore().mas;
         if (mas?.inputs == null || mas?.magnetic == null) return;
@@ -60,5 +64,12 @@ export function startLocalAutosave(router) {
     useHistoryStore().$onAction(({ name, after }) => {
         if (name === 'addToHistory') after(soon);
     });
+    watch(() => useMasStore().mas?.inputs, soon, { deep: true });
+    router.beforeEach(() => { lastStage = stageNow() ?? lastStage; });
     router.afterEach(soon);
+    designs.onLeavingDesign(() => {
+        if (timer == null) return;
+        clearTimeout(timer);
+        save();
+    });
 }
