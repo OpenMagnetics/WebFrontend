@@ -5,10 +5,15 @@ import { useMasStore } from '../../stores/mas'
 import { useAuthStore } from '../../stores/auth'
 import { fetchCmcCatalogLines, CatalogSignInRequired } from '../../services/cmcCatalog'
 import CatalogSignIn from './CatalogSignIn.vue'
+import { escapeHtml } from '../../assets/js/escapeHtml.js'
 
 </script>
 
 <script>
+// DataTables writes a cell, and the text it searches, with innerHTML: a catalogue name is text, never markup
+// (ABT #3867).
+const textCell = (data, type) => ((type === 'display' || type === 'filter') && typeof data === 'string' ? escapeHtml(data) : data);
+
 export default {
     props: {
         name: {
@@ -25,8 +30,8 @@ export default {
         const authStore = useAuthStore();
         DataTable.use(DataTablesCore);
         const catalogColumns = [
-          { data: 'reference' },
-          { data: 'core' },
+          { data: 'reference', render: textCell },
+          { data: 'core', render: textCell },
         ];
 
         return {
