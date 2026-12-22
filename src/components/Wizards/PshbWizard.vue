@@ -59,27 +59,11 @@ export default {
     // ===== WIZARD CONTRACT =====
     buildParams(mode) {
       const knowsDesign = this.localData.designMode === 'I know the design I want';
-      const vin = typeof this.localData.inputVoltage === 'object'
-        ? (this.localData.inputVoltage?.nominal ?? this.localData.inputVoltage?.minimum ?? 400)
-        : (this.localData.inputVoltage ?? 400);
-      // PSHB primary sees ±Vin/2 (DC-blocking cap mid-point sits at Vin/2),
-      // not ±Vin like a full bridge. Naive Vin/Vout puts the reflected
-      // secondary peak BELOW Vout, so the rectifier diodes never forward
-      // bias and the simulated waveforms collapse to zero. Use the half-
-      // bridge formula with conservative duty-cycle headroom:
-      //   n ≈ (Vin/2) · 0.5 / Vout = Vin / (4 · Vout)
-      // For Vin=400, Vout=12 → n ≈ 8.3, matching the known-design default
-      // and producing physically meaningful simulated waveforms.
-      const desiredTurnsRatios = knowsDesign
-        ? [this.localData.turnsRatio]
-        : [vin / (4 * Math.max(this.localData.outputVoltage, 1))];
       const params = {
         inputVoltage: this.localData.inputVoltage, switchingFrequency: this.localData.switchingFrequency,
         phaseShift: this.localData.phaseShift, efficiency: this.localData.efficiency,
         useLeakageInductance: this.localData.useLeakageInductance,
         rectifierType: this.localData.rectifierType, maximumPhaseShift: this.localData.maxPhaseShift,
-        desiredMagnetizingInductance: this.localData.magnetizingInductance,
-        desiredTurnsRatios,
         operatingPoints: [{
           outputVoltages: [this.localData.outputVoltage],
           outputCurrents: [this.localData.outputPower / this.localData.outputVoltage],
@@ -88,8 +72,14 @@ export default {
           ambientTemperature: this.localData.ambientTemperature
         }],
       };
-      if (knowsDesign && this.localData.seriesInductance > 0) {
-        params.seriesInductance = this.localData.seriesInductance;
+      // Help me: no turns ratio and no magnetizing inductance are sent, so the engine sizes both.
+      // The runtime passes either one on as a fixed design value, not as a starting point (ABT #3846).
+      if (knowsDesign) {
+        params.desiredTurnsRatios = [this.localData.turnsRatio];
+        params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
+        if (this.localData.seriesInductance > 0) {
+          params.seriesInductance = this.localData.seriesInductance;
+        }
       }
       return params;
     },

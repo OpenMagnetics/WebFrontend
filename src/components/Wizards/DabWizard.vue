@@ -107,11 +107,15 @@ export default {
         efficiency: this.localData.efficiency,
         useLeakageInductance: this.localData.useLeakageInductance,
         desiredTurnsRatios,
-        desiredMagnetizingInductance: this.localData.magnetizingInductance,
         operatingPoints: [this.buildOperatingPoint()],
       };
-      if (knowsDesign && this.localData.seriesInductance > 0) {
-        params.seriesInductance = this.localData.seriesInductance;
+      // Help me: the engine sizes the magnetizing inductance. The runtime passes a sent value on as
+      // a fixed design value, and the field is hidden in this mode (ABT #3846).
+      if (knowsDesign) {
+        params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
+        if (this.localData.seriesInductance > 0) {
+          params.seriesInductance = this.localData.seriesInductance;
+        }
       }
       return params;
     },

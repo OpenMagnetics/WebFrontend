@@ -78,14 +78,7 @@ export default {
 
     // ===== WIZARD CONTRACT =====
     buildParams(mode) {
-      const vin = typeof this.localData.inputVoltage === 'object'
-        ? (this.localData.inputVoltage?.nominal ?? this.localData.inputVoltage?.minimum ?? 400)
-        : (this.localData.inputVoltage ?? 400);
       const knowsDesign = this.localData.designMode === 'I know the design I want';
-      const outs = [this.singleOutput()];
-      const desiredTurnsRatios = knowsDesign
-        ? outs.map(o => o.turnsRatio || 1.0)
-        : outs.map(o => vin / (o.voltage || 1));
       const params = {
         inputVoltage: this.localData.inputVoltage,
         switchingFrequency: this.localData.switchingFrequency,
@@ -94,12 +87,16 @@ export default {
         useLeakageInductance: this.localData.useLeakageInductance,
         rectifierType: this.localData.rectifierType,
         maximumPhaseShift: this.localData.maxPhaseShift,
-        desiredTurnsRatios,
-        desiredMagnetizingInductance: this.localData.magnetizingInductance,
         operatingPoints: [this.buildOperatingPoint()],
       };
-      if (knowsDesign && this.localData.seriesInductance > 0) {
-        params.seriesInductance = this.localData.seriesInductance;
+      // Help me: no turns ratio and no magnetizing inductance are sent, so the engine sizes both.
+      // The runtime passes either one on as a fixed design value, not as a starting point (ABT #3846).
+      if (knowsDesign) {
+        params.desiredTurnsRatios = [this.singleOutput().turnsRatio];
+        params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
+        if (this.localData.seriesInductance > 0) {
+          params.seriesInductance = this.localData.seriesInductance;
+        }
       }
       return params;
     },

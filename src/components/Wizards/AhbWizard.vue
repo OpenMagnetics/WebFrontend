@@ -66,21 +66,11 @@ export default {
 
     // ===== WIZARD CONTRACT =====
     buildParams(mode) {
-      const vin = typeof this.localData.inputVoltage === 'object'
-        ? (this.localData.inputVoltage?.nominal ?? this.localData.inputVoltage?.minimum ?? 400)
-        : (this.localData.inputVoltage ?? 400);
       const knowsDesign = this.localData.designMode === 'I know the design I want';
-      // In help-me mode, derive a starting turns ratio from Vin/Vout so
-      // the solver still has a sensible seed; in I-know mode use the
-      // user's value verbatim. Mirrors DAB / PSFB.
-      const desiredTurnsRatios = knowsDesign
-        ? [this.localData.turnsRatio]
-        : [vin / Math.max(this.localData.outputVoltage, 1)];
       const params = {
         inputVoltage: this.localData.inputVoltage,
         switchingFrequency: this.localData.switchingFrequency,
         efficiency: this.localData.efficiency,
-        magnetizingInductance: this.localData.magnetizingInductance,
         leakageInductance: this.localData.leakageInductance,
         useLeakageInductance: this.localData.useLeakageInductance,
         rectifierType: this.localData.rectifierType,
@@ -92,13 +82,12 @@ export default {
           switchingFrequency: this.localData.switchingFrequency,
           ambientTemperature: this.localData.ambientTemperature
         }],
-        // desiredTurnsRatios is always sent (seed in help-me, pin in I-know).
-        desiredTurnsRatios,
-        // desiredMagnetizingInductance is always sent — matches DAB/PSFB.
-        desiredMagnetizingInductance: this.localData.magnetizingInductance,
       };
-      // Pinning overrides — only when the user said "I know the design".
+      // Help me: no turns ratio and no magnetizing inductance are sent, so the engine sizes both.
+      // The runtime passes either one on as a fixed design value, not as a starting point (ABT #3846).
       if (knowsDesign) {
+        params.desiredTurnsRatios = [this.localData.turnsRatio];
+        params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
         if (this.localData.leakageInductance && this.localData.leakageInductance > 0) {
           params.desiredLeakageInductance = this.localData.leakageInductance;
         }
