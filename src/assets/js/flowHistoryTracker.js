@@ -12,6 +12,7 @@ import { useStateStore } from '/src/stores/state'
 import { coreSummary, windingsSummary, arrangementSummary } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/benchStructure.js'
 
 const MAGNETIC_TOOL = '/magnetic_tool';
+const ENGINE_LOADER = '/engine_loader';
 
 // The storyline steps of the magnetic tool, by the stage of the design flow they belong to.
 const SUBSECTION_LABELS = Object.freeze({
@@ -26,6 +27,7 @@ const SUBSECTION_LABELS = Object.freeze({
 const ROUTE_LABELS = Object.freeze({
     '/': 'Home',
     '/build': 'Build',
+    '/build/pins': 'Build: pins of the bobbin',
     '/specify': 'Specify',
     '/explore': 'Explore',
     '/verify': 'Verify',
@@ -36,6 +38,22 @@ const ROUTE_LABELS = Object.freeze({
     '/designs': 'My designs',
     '/catalog': 'Catalogue',
     '/catalog_tool': 'Catalogue',
+    '/insulation_adviser': 'Insulation coordinator',
+    '/core_studio': 'Core Studio',
+    '/magnetic_viewer': 'Magnetic viewer',
+    '/cross_referencer_selection': 'Cross-referencers',
+    '/core_cross_referencer': 'Core cross-referencer',
+    '/core_material_cross_referencer': 'Core material cross-referencer',
+    '/core_shape_cross_referencer': 'Core shape cross-referencer',
+    '/core_cross_referencer_fair_rite': 'Fair-Rite core cross-referencer',
+    '/core_material_cross_referencer_fair_rite': 'Fair-Rite core material cross-referencer',
+    '/core_shape_cross_referencer_fair_rite': 'Fair-Rite core shape cross-referencer',
+    '/account': 'My account',
+    '/inventory': 'My inventory',
+    '/orgs': 'My organizations',
+    '/cookie_policy': 'Cookie policy',
+    '/legal_notice': 'Legal notice',
+    '/terms': 'Terms',
 });
 
 // While the history itself moves the app, what that move records is not a new step.
@@ -53,6 +71,16 @@ function screenOfRoute(route, stateStore) {
     }
     return { path, tool: null, label: ROUTE_LABELS[path] ?? path };
 }
+
+// What the structure's summaries leave out, in words.
+const HIDDEN_FIELDS = Object.freeze([
+    ['core', 'functionalDescription', 'details of the core'],
+    ['coil', 'bobbin', 'the bobbin'],
+    ['coil', 'functionalDescription', 'details of the windings'],
+    ['coil', 'sectionsDescription', 'the sections'],
+    ['coil', 'layersDescription', 'the layers and insulation'],
+    ['coil', 'turnsDescription', 'where the turns lie'],
+]);
 
 const screenKey = (screen) => JSON.stringify([screen.path, screen.tool]);
 
@@ -75,8 +103,9 @@ export function editLabel(before, after) {
     if (JSON.stringify(before.inputs?.designRequirements) !== JSON.stringify(after.inputs?.designRequirements)) changes.push('Requirements changed');
     if (changes.length === 0) {
         // The structure's summaries do not show every field (a coil's layout, a material's data): say where.
-        const where = ['core', 'coil'].filter((part) => JSON.stringify(before.magnetic?.[part]) !== JSON.stringify(after.magnetic?.[part]));
-        changes.push(where.length > 0 ? `Change to the ${where.join(' and ')}` : 'Change to the design');
+        const differs = (part, field) => JSON.stringify(before.magnetic?.[part]?.[field]) !== JSON.stringify(after.magnetic?.[part]?.[field]);
+        const where = HIDDEN_FIELDS.filter(([part, field]) => differs(part, field)).map(([, , words]) => words);
+        changes.push(where.length > 0 ? `Changed: ${where.join(', ')}` : 'Change to the design');
     }
     return changes.join('; ');
 }
@@ -88,6 +117,8 @@ export function startFlowHistory(router) {
 
     const recordScreen = () => {
         if (walking || !isBench()) return;
+        // The wait for the engine is no screen of the design.
+        if (router.currentRoute.value.path === ENGINE_LOADER) return;
         const screen = screenOfRoute(router.currentRoute.value, stateStore);
         flow.screenVisited(screenKey(screen), screen.label);
     };

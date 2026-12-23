@@ -7,6 +7,7 @@ import CoreCrossReferencer from '../components/Toolbox/CoreCrossReferencer.vue'
 </script>
 
 <script>
+import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useAdviseCacheStore } from '../stores/adviseCache'
 import { useCrossReferencerStore } from '../stores/crossReferencer'
@@ -61,7 +62,7 @@ export default {
             return this.$stateStore.isAnyDesignLoaded() && this.masStore.mas?.inputs != null;
         },
         designName() {
-            return this.designOpen ? (this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser') : '';
+            return this.designOpen ? designNameOf(this.masStore.mas) : '';
         },
         subsection() {
             return this.$stateStore.getCurrentToolState()?.subsection ?? null;

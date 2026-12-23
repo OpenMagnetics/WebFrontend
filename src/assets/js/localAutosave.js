@@ -10,7 +10,7 @@ import { useHistoryStore } from '/MagneticBuilder/src/stores/history'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useStateStore } from '/src/stores/state'
 import { deepCopy } from 'WebSharedComponents/assets/js/utils.js'
-import { DEFAULT_MAGNETIC_REFERENCE } from '/MagneticBuilder/src/components/MagneticBuilder/defaultReference.js'
+import { designNameOf } from './designName.js'
 
 const SAVE_AFTER_MS = 2000;
 
@@ -20,17 +20,6 @@ const STAGE_OF_SUBSECTION = Object.freeze({
     designRequirements: 'Specify', operatingPoints: 'Specify', magneticAdviser: 'Explore', magneticCoreAdviser: 'Explore',
     magneticBuilder: 'Build', magneticSummary: 'Verify',
 });
-
-/** A design's name for the Continue menu: its reference, else what it was made for. */
-export function designName(mas) {
-    const reference = mas?.magnetic?.manufacturerInfo?.reference;
-    if (typeof reference === 'string' && reference.trim() !== '' && reference !== DEFAULT_MAGNETIC_REFERENCE) return reference;
-    const topology = mas?.inputs?.designRequirements?.topology;
-    if (topology != null) return `${topology} design`;
-    const name = mas?.inputs?.designRequirements?.name;
-    if (typeof name === 'string' && name.trim() !== '' && name !== 'My Design Requirements') return name;
-    return 'Design without a name';
-}
 
 export function startLocalAutosave(router) {
     const designs = useLocalDesignsStore();
@@ -53,7 +42,7 @@ export function startLocalAutosave(router) {
         if (stage == null) return;
         const mas = useMasStore().mas;
         if (mas?.inputs == null || mas?.magnetic == null) return;
-        designs.saveCurrent({ name: designName(mas), stage, mas: deepCopy(mas) });
+        designs.saveCurrent({ name: designNameOf(mas), stage, mas: deepCopy(mas) });
     };
     const soon = () => {
         if (!isBench()) return;

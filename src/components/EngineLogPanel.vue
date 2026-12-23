@@ -1,4 +1,5 @@
 <script>
+import { escapeCloses } from 'WebSharedComponents/assets/js/escapeCloses.js'
 import { useEngineDiagnosticsStore } from '/src/stores/engineDiagnostics'
 
 // MKF's own warnings and log, for advanced users (Settings > Advanced > Engine log panel).
@@ -7,6 +8,7 @@ import { useEngineDiagnosticsStore } from '/src/stores/engineDiagnostics'
 // with the warning count (Footer.vue); expanded, a panel like the debug console's.
 export default {
     name: 'EngineLogPanel',
+    mixins: [escapeCloses((vm) => vm.engineDiagnosticsStore.panelOpen, (vm) => { vm.engineDiagnosticsStore.panelOpen = false; })],
     setup() {
         const engineDiagnosticsStore = useEngineDiagnosticsStore();
         return { engineDiagnosticsStore };

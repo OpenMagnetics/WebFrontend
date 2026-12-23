@@ -130,7 +130,7 @@ export default {
                     </svg>
                     <div v-for="note in NOTES" :key="note.label" class="fh-note" :style="{ top: note.y + 'px' }"><span>{{ note.label }}</span><b>{{ note.value }}</b></div>
                     <div class="fh-scale"><span>Flux density in the core, peak</span><i class="fh-colormap"></i><em><span>71 mT</span><span>240</span><span>409 mT</span></em></div>
-                    <div class="fh-scale fh-scale-2"><span>Magnetic field in the window, log scale</span><i class="fh-colormap"></i><em><span>7 A/m</span><span>420</span><span>25 kA/m</span></em></div>
+                    <div class="fh-scale fh-scale-2"><span>Magnetic field in the window, log scale</span><i class="fh-colormap fh-colormap-field"></i><em><span>7 A/m</span><span>420</span><span>25 kA/m</span></em></div>
                     <div class="fh-result">
                         <div><i class="pi pi-check-circle"></i><span>Inductance</span><b>1.29 mH, fringing included</b></div>
                         <p>All of it from the engine: E 42/21/20 in N87, 100 kHz triangular current, 1.67 A mean with 1.33 A ripple. The pictures are MKF Painter output; the inductance is MKF's.</p>
@@ -355,6 +355,10 @@ export default {
     margin: 4px 0 3px;
     background: linear-gradient(90deg, #000004, #1b0c41, #4a0c6b, #781c6d, #a52c60, #cf4446, #ed6925, #fb9b06, #f7d13d, #fcffa4);
     border: 1px solid var(--p-gray-700);
+}
+/* The Painter draws the window's field from this dark blue to this light one. */
+.fh-colormap-field {
+    background: linear-gradient(90deg, #0f233b, #086997, #00b6ff);
 }
 .fh-scale em {
     display: flex;

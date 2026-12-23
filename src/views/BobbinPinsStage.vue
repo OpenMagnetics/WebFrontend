@@ -7,6 +7,7 @@ import DesignFlowStages from '../components/DesignFlowStages.vue'
 <script>
 import { waitForMkf } from '/WebSharedComponents/assets/js/mkfRuntime.js'
 import { deepCopy } from '/WebSharedComponents/assets/js/utils.js'
+import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '/MagneticBuilder/src/stores/taskQueue'
 import { BenchPart } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/benchStructure.js'
@@ -55,7 +56,7 @@ export default {
             return this.$stateStore.isAnyDesignLoaded() && this.masStore.mas?.magnetic?.coil != null;
         },
         designName() {
-            return this.designOpen ? (this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser') : '';
+            return this.designOpen ? designNameOf(this.masStore.mas) : '';
         },
         magnetic() {
             return this.masStore.mas.magnetic;

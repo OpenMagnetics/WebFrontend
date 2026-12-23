@@ -1,5 +1,6 @@
 <script>
 import { useEngineDiagnosticsStore } from '/src/stores/engineDiagnostics'
+import { isBench } from '../assets/js/designFlow.js'
 
 // The button that opens the Engine log (EngineLogPanel.vue). In the magnetic tool it sits in the tool
 // menu, below Magnetic Adviser; on pages without the tool menu it sits in the footer (Alf, 2026-11-05).
@@ -27,10 +28,11 @@ export default {
         issueCount() {
             return this.engineDiagnosticsStore.warningCount + this.engineDiagnosticsStore.errorCount;
         },
-        // Neutral when the log is quiet, soft yellow with warnings, red with errors.
+        // Neutral when the log is quiet, soft yellow with warnings, red with errors. In the design flow warnings only
+        // count: a normal core suggestion logs several, and amber there means a part needs a look (ABT #3926).
         stateClass() {
             if (this.engineDiagnosticsStore.errorCount > 0) return 'engine-log-button-error';
-            if (this.engineDiagnosticsStore.warningCount > 0) return 'engine-log-button-warning';
+            if (this.engineDiagnosticsStore.warningCount > 0 && !isBench()) return 'engine-log-button-warning';
             return null;
         },
     },

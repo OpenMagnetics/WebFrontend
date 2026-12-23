@@ -1,4 +1,5 @@
 <script>
+import { escapeCloses } from 'WebSharedComponents/assets/js/escapeCloses.js'
 import { useFlowHistoryStore, StepKind } from '/src/stores/flowHistory.js'
 
 /**
@@ -10,6 +11,7 @@ const NOTICE_MS = 5000;
 
 export default {
     inject: ['flowHistory'],
+    mixins: [escapeCloses((vm) => vm.open, (vm) => { vm.open = false; })],
     props: {
         dataTestLabel: { type: String, required: true },
     },

@@ -530,8 +530,10 @@ export default {
                     </li>
                     <li class="nav-item">
                         <span class="nav-item">
+                            <!-- In the design flow a file is opened from New, "From a part or a file". -->
                             <input data-cy="Header-Load-MAS-file-button" type="file" ref="masFileReader" @change="readMASFile()" class="btn mt-1 rounded-3" hidden />
                             <button
+                                v-if="designFlow !== DesignFlow.Bench"
                                 :class="headerTogglerIsVisible? 'w-100' : 'mx-1' "
                                 class="nav-link w-100 px-2 om-load-btn"
                                 @click="load"

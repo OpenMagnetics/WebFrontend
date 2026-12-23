@@ -399,7 +399,7 @@ export default {
     ref="base"
     :title="converterName + ' Wizard'"
     titleIcon="pi pi-percentage"
-    subtitle="DC-DC Step Down/Up Converter"
+    :subtitle="{ Buck: 'DC-DC step-down converter', Boost: 'DC-DC step-up converter' }[converterName]"
     :col1Width="3" :col2Width="4" :col3Width="5"
     :magneticWaveforms="magneticWaveforms"
     :converterWaveforms="converterWaveforms"

@@ -13,10 +13,14 @@ import NgSpiceExporter from '../components/Exporters/NgSpiceExporter.vue'
 import NL5Exporter from '../components/Exporters/NL5Exporter.vue'
 import PlecsExporter from '../components/Exporters/PlecsExporter.vue'
 import SimbaExporter from '../components/Exporters/SimbaExporter.vue'
+import SpecSheet from '/MagneticBuilder/src/components/MagneticBuilder/layouts/SpecSheet.vue'
 </script>
 
 <script>
+import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
+import { useSimulationFindingsStore } from '/MagneticBuilder/src/stores/simulationFindings'
+import { failsSentence } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/specSheet.js'
 
 /**
  * The Release stage of the design flow (design-flow plan 1, P14): every download of the design in one place, grouped
@@ -25,7 +29,7 @@ import { useMasStore } from '/MagneticBuilder/src/stores/mas'
  */
 export default {
     data() {
-        return { masStore: useMasStore() };
+        return { masStore: useMasStore(), findingsStore: useSimulationFindingsStore(), sheetRows: [] };
     },
     computed: {
         designOpen() {
@@ -35,7 +39,12 @@ export default {
             return this.masStore.mas?.magnetic?.coil?.turnsDescription != null;
         },
         designName() {
-            return this.designOpen ? (this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser') : '';
+            return this.designOpen ? designNameOf(this.masStore.mas) : '';
+        },
+        /** What is open in the design being downloaded (ABT #3920), or null when Verify has nothing failing. */
+        openFindings() {
+            if (this.findingsStore.outputsState(this.masStore.$id, this.masStore.mas) !== 'current') return 'This design has not been checked since its last change.';
+            return failsSentence(this.sheetRows);
         },
         ambient() {
             const point = this.masStore.mas?.inputs?.operatingPoints?.[this.$stateStore.currentOperatingPoint ?? 0];
@@ -56,6 +65,12 @@ export default {
                 <p>{{ designOpen ? 'The design is not wound yet: finish it on the bench, then download it here.' : 'No design is open: start one in Specify.' }}</p>
             </div>
             <template v-else>
+                <p v-if="openFindings != null" class="release-open" role="status" data-cy="Release-open-findings">
+                    {{ openFindings }}
+                    <button type="button" @click="$router.push({ name: 'VerifyStage' })">See it in Verify</button>
+                </p>
+                <!-- The spec sheet's rows, for the line above; the sheet itself is on Verify. -->
+                <SpecSheet v-show="false" :folded="true" :masStore="masStore" :operatingPointIndex="$stateStore.currentOperatingPoint ?? 0" dataTestLabel="Release" @rows="sheetRows = $event" />
                 <div class="release-columns">
                 <div>
                 <section class="release-group" data-cy="Release-design">
@@ -182,6 +197,21 @@ export default {
     width: 100%;
     margin: 0 auto;
     padding: 0.75rem 1rem 1.5rem;
+}
+.release-open {
+    margin: 0 0 1rem;
+    color: var(--p-warning);
+}
+.release-open button {
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--p-white);
+    background: transparent;
+    border: 1px solid var(--p-gray-700);
+    border-radius: 5px;
+    padding: 0.15rem 0.55rem;
+    margin-left: 0.5rem;
+    cursor: pointer;
 }
 .release-columns {
     display: grid;

@@ -266,7 +266,7 @@ export default {
         <!-- Empty State -->
         <div v-else class="empty-state text-center py-4">
             <i class="pi pi-volume-up empty-icon mb-2"></i>
-            <p class="empty-text mb-0">
+            <p class="waveforms-none empty-text mb-0">
                 Click <strong>Analytical</strong> or <strong>Simulated</strong> to generate waveforms
             </p>
         </div>
@@ -274,6 +274,9 @@ export default {
 </template>
 
 <style scoped>
+.waveforms-none {
+    color: var(--p-gray-400) !important;
+}
 .waveform-visualizer {
     width: 100%;
 }

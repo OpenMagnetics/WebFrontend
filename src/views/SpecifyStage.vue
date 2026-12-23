@@ -8,6 +8,7 @@ import OperatingPoints from '../components/Toolbox/OperatingPoints.vue'
 </script>
 
 <script>
+import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '../stores/taskQueue'
 import { WIZARD_GROUPS } from '../components/Wizards/wizardCatalog'
@@ -60,7 +61,7 @@ export default {
             return this.$stateStore.isAnyDesignLoaded() && this.masStore.mas?.inputs != null;
         },
         designName() {
-            return this.designOpen ? (this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser') : '';
+            return this.designOpen ? designNameOf(this.masStore.mas) : '';
         },
         wizard() {
             return this.$stateStore.getCurrentWizard() ?? null;
@@ -254,14 +255,12 @@ export default {
     background: transparent;
     color: var(--p-white);
     border: 0;
-    border-left: 3px solid transparent;
     cursor: pointer;
 }
 .spec-way:hover {
     background: var(--p-light);
 }
 .spec-way-on {
-    border-left-color: var(--p-primary);
     background: rgba(var(--p-primary-rgb), 0.2);
 }
 .spec-way-label {
@@ -407,5 +406,16 @@ export default {
     .spec-next span {
         flex: 1 0 100%;
     }
+}
+/* The converter form's title, plain: no banner and no icon tile here (ABT #3926). */
+.spec-main :deep(.wizard-header) {
+    background: none !important;
+    border-bottom: 1px solid var(--p-gray-800) !important;
+    box-shadow: none;
+    border-radius: 0;
+    padding-left: 0;
+}
+.spec-main :deep(.wizard-icon-container) {
+    display: none;
 }
 </style>

@@ -6,6 +6,7 @@ import { useMasStore } from '/src/stores/mas'
 import { useEngineDiagnosticsStore, ENGINE_LOG_LEVELS } from '/src/stores/engineDiagnostics'
 import ElementFromList from 'WebSharedComponents/DataInput/ElementFromList.vue'
 import UserPreferencesSettings from 'WebSharedComponents/Common/UserPreferencesSettings.vue'
+import { designFlow, DesignFlow } from '/src/assets/js/designFlow.js'
 import { waitForMkf, applyRealWindingGeometrySetting } from 'WebSharedComponents/assets/js/mkfRuntime'
 </script>
 
@@ -290,7 +291,7 @@ export default {
         <div class="modal-body px-4 py-3">
                     <!-- Core Selection Section -->
                     <div class="mb-3">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Core Selection</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Core Selection</h6>
                         
                         <div class="setting-item d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
                             <div>
@@ -356,7 +357,7 @@ export default {
 
                     <!-- Core Adviser Section -->
                     <div class="mb-3">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Core Adviser</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Core Adviser</h6>
 
                         <div class="setting-item d-flex justify-content-between align-items-center py-2" :class="engineDiagnosticsStore.coreAdviserEnableTemperatureFilter ? 'border-bottom border-secondary' : ''">
                             <div>
@@ -391,11 +392,11 @@ export default {
                         </div>
                     </div>
 
-                    <!-- Layout (ABT #1121): the same choice MagneticBuilder's own dialog offers -->
-                    <div class="setting-item d-flex justify-content-between align-items-center py-3 border-bottom border-secondary">
+                    <!-- Layout (ABT #1121): the same choice MagneticBuilder's own dialog offers. The bench has one layout. -->
+                    <div v-if="designFlow !== DesignFlow.Bench" class="setting-item d-flex justify-content-between align-items-center py-3 border-bottom border-secondary">
                         <div>
                             <h6 class="text-white mb-1">Layout</h6>
-                            <small class="text-secondary">{{ layoutDescriptions[magneticBuilderSettingsStore.layout] }}</small>
+                            <small class="settings-quiet">{{ layoutDescriptions[magneticBuilderSettingsStore.layout] }}</small>
                         </div>
                         <select
                             data-cy="MagneticBuilderSettingsModal-layout-select"
@@ -414,7 +415,7 @@ export default {
 
                     <!-- Display Section -->
                     <div class="mb-3">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Display</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Display</h6>
                         
                         <div class="setting-item d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
                             <div>
@@ -466,7 +467,7 @@ export default {
                         <div class="setting-item d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
                             <div>
                                 <span class="text-white">Real winding</span>
-                                <small class="d-block text-secondary">
+                                <small class="d-block settings-quiet">
                                     Draw the coil as it is actually wound — continuous conductor with leads,
                                     pitch and dragbacks — in both the 2D and 3D views. Slower to build.
                                 </small>
@@ -498,7 +499,7 @@ export default {
                             </div>
                         </div>
 
-                        <div class="setting-item d-flex justify-content-between align-items-center py-2">
+                        <div v-if="designFlow !== DesignFlow.Bench" class="setting-item d-flex justify-content-between align-items-center py-2">
                             <div>
                                 <span class="text-white">Sidebar menu</span>
                             </div>
@@ -516,7 +517,7 @@ export default {
 
                     <!-- Simulation Section -->
                     <div class="mb-2">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Simulation</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Simulation</h6>
                         
                         <div class="setting-item d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
                             <div>
@@ -552,7 +553,7 @@ export default {
 
                     <!-- Simulation Models Section -->
                     <div class="mb-2" v-if="modelSettingsStore.isInitialized">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Simulation Models</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Simulation Models</h6>
                         
                         <!-- Magnetic Field Strength Model -->
                         <div class="setting-item py-2 border-bottom border-secondary">
@@ -609,7 +610,7 @@ export default {
                         <div class="setting-item d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
                             <div>
                                 <span class="text-white">Manual wire losses models</span>
-                                <small class="text-color-secondary d-block">Override automatic model selection</small>
+                                <small class="settings-quiet d-block">Override automatic model selection</small>
                             </div>
                             <div class="form-check form-switch">
                                 <input 
@@ -674,7 +675,7 @@ export default {
                                 :disabled="isCoreLossesDisabled"
                                 @update="(name, value) => onModelChanged(name, value)"
                             />
-                            <small class="text-color-secondary" v-if="modelSettingsStore.availableCoreLossesMethodsError">
+                            <small class="settings-quiet" v-if="modelSettingsStore.availableCoreLossesMethodsError">
                                 {{ modelSettingsStore.availableCoreLossesMethodsError }}
                             </small>
                         </div>
@@ -684,7 +685,7 @@ export default {
                              v-if="modelSettingsStore.coreLossesDcBiasEnabled !== null">
                             <div>
                                 <span class="text-white">Core Losses Under DC Bias</span>
-                                <small class="text-color-secondary d-block">Scale core losses by the material's permeability drop under the DC field, where its data has one</small>
+                                <small class="settings-quiet d-block">Scale core losses by the material's permeability drop under the DC field, where its data has one</small>
                             </div>
                             <div class="form-check form-switch">
                                 <input
@@ -703,7 +704,7 @@ export default {
                              v-if="modelSettingsStore.coreLossesFluxDensityDistribution !== null">
                             <div>
                                 <span class="text-white">Core Losses From Distributed Flux Density</span>
-                                <small class="text-color-secondary d-block">Price every piece of the core at its own flux density (corners, flanges, the field across a toroid) instead of one effective value. Slower: about 10x per simulation</small>
+                                <small class="settings-quiet d-block">Price every piece of the core at its own flux density (corners, flanges, the field across a toroid) instead of one effective value. Slower: about 10x per simulation</small>
                             </div>
                             <div class="form-check form-switch">
                                 <input
@@ -738,7 +739,7 @@ export default {
                         <div class="setting-item py-2">
                             <label class="text-white mb-1 d-block small">Field Plot Resolution</label>
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <small class="text-color-secondary">Horizontal (X)</small>
+                                <small class="settings-quiet">Horizontal (X)</small>
                                 <span class="text-primary font-bold small">{{ modelSettingsStore.painterNumberPointsX }}</span>
                             </div>
                             <input
@@ -750,7 +751,7 @@ export default {
                                 v-model.number="modelSettingsStore.painterNumberPointsX"
                             >
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <small class="text-color-secondary">Vertical (Y)</small>
+                                <small class="settings-quiet">Vertical (Y)</small>
                                 <span class="text-primary font-bold small">{{ modelSettingsStore.painterNumberPointsY }}</span>
                             </div>
                             <input
@@ -767,7 +768,7 @@ export default {
 
                     <!-- Advanced Section: explicit opt-ins for debugging and prospecting -->
                     <div class="mb-3">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Advanced</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Advanced</h6>
 
                         <div class="setting-item d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
                             <div v-tooltip.top="'Off by default. When on, MKF evaluates a core material where its data does not reach: core losses at a frequency outside the fitted Steinmetz range (or between its ranges), or at a temperature at or above the material\'s Curie point. The same loss model is extrapolated, so the numbers are not backed by data. Every such use is reported as a warning in the Engine log panel. It applies to the analyses and simulations you run by hand only: the advisers (core, wire, coil, magnetic and the cross-referencers) never extrapolate, whatever this switch says. Use it for debugging and prospecting, not for design decisions. Not kept after a reload.'">
@@ -824,7 +825,7 @@ export default {
 
                     <!-- Previews: features released behind a switch while they are tried (Alf, 2026-12-19). -->
                     <div v-if="inDesignFlow" class="mb-3">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Previews</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Previews</h6>
 
                         <div class="setting-item d-flex justify-content-between align-items-center py-2">
                             <div>
@@ -846,7 +847,7 @@ export default {
 
                     <!-- Developer Section -->
                     <div class="mb-2">
-                        <h6 class="text-secondary text-uppercase small font-bold mb-3">Developer</h6>
+                        <h6 class="settings-quiet text-uppercase small font-bold mb-3">Developer</h6>
 
                         <div class="setting-item d-flex justify-content-between align-items-center py-2">
                             <div>
@@ -868,7 +869,7 @@ export default {
         <template #footer>
             <button
                 data-cy="Settings-Modal-reset-defaults-button"
-                class="p-button p-button-outlined p-button-secondary px-4 mr-2"
+                class="settings-reset p-button p-button-outlined p-button-secondary px-4 mr-2"
                 @click="resetToDefaults"
             >
                 Reset to Defaults
@@ -927,6 +928,20 @@ export default {
     padding-left: 0.5rem;
     padding-right: 0.5rem;
     border-radius: 0.375rem;
+}
+
+/* Headings and help: the theme's secondary colour is a background colour, too dark to read here (ABT #3926). */
+.settings-quiet {
+    color: var(--p-gray-400);
+}
+
+.p-button-primary {
+    color: var(--p-dark) !important;
+}
+
+.settings-reset {
+    color: var(--p-gray-400) !important;
+    border-color: var(--p-gray-600) !important;
 }
 
 .settings-modal-bg {

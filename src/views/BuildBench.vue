@@ -1,4 +1,5 @@
 <script setup>
+import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import Header from '../components/Header.vue'
 import Footer from '../components/Footer.vue'
@@ -31,7 +32,7 @@ export default {
             return this.$stateStore.isAnyDesignLoaded() && this.masStore.mas?.magnetic != null;
         },
         designName() {
-            return this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser';
+            return designNameOf(this.masStore.mas);
         },
         // The pin screen is a preview, on only when switched on in Settings (Alf, 2026-12-19).
         pinsScreenOn() {

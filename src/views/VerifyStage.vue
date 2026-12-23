@@ -9,8 +9,10 @@ import ManufacturabilityReport from '../components/ManufacturabilityReport.vue'
 </script>
 
 <script>
+import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '/MagneticBuilder/src/stores/taskQueue'
+import { Verdict, failsSentence } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/specSheet.js'
 import { Destination } from '../assets/js/manufacturability.js'
 
 /**
@@ -27,6 +29,7 @@ export default {
             taskQueueStore: useTaskQueueStore(),
             // Verify shows the whole sheet; it folds like the bench's when asked.
             sheetFolded: false,
+            sheetRows: [],
         };
     },
     computed: {
@@ -37,7 +40,20 @@ export default {
             return this.masStore.mas?.magnetic?.coil?.turnsDescription != null;
         },
         designName() {
-            return this.designOpen ? (this.masStore.mas?.magnetic?.manufacturerInfo?.reference ?? 'Design in this browser') : '';
+            return this.designOpen ? designNameOf(this.masStore.mas) : '';
+        },
+        /** The stage's one line and its button (ABT #3920): the first failing part, or Release. */
+        nextStep() {
+            const fail = this.sheetRows.find((row) => row.verdict === Verdict.Fail);
+            if (fail != null) {
+                return { text: failsSentence(this.sheetRows), button: fail.part == null ? null : `Go to ${fail.part}`, run: () => this.goTo(fail.part, fail.view) };
+            }
+            const looks = this.sheetRows.filter((row) => row.verdict === Verdict.Model).length;
+            return {
+                text: looks === 0 ? 'Nothing fails' : `Nothing fails; ${looks} ${looks === 1 ? 'needs' : 'need'} a look`,
+                button: 'Next: Release',
+                run: () => this.$router.push({ name: 'ReleaseStage' }),
+            };
         },
         operatingPointIndex() {
             return this.$stateStore.currentOperatingPoint ?? 0;
@@ -71,7 +87,12 @@ export default {
             </div>
             <template v-else>
                 <ResultsStrip :masStore="masStore" :operatingPointIndex="operatingPointIndex" dataTestLabel="Verify" />
+                <div v-if="sheetRows.length > 0" class="verify-next" data-cy="Verify-Next">
+                    <span>{{ nextStep.text }}</span>
+                    <button v-if="nextStep.button != null" type="button" class="verify-btn verify-btn-main" data-cy="Verify-Next-button" @click="nextStep.run()">{{ nextStep.button }}</button>
+                </div>
                 <SpecSheet
+                    @rows="sheetRows = $event"
                     class="verify-sheet"
                     v-model:folded="sheetFolded"
                     :masStore="masStore"
@@ -115,6 +136,14 @@ export default {
     margin: 0 auto;
     padding: 0.75rem 1rem 1.5rem;
     gap: 0.75rem;
+}
+.verify-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    font-size: 0.9rem;
 }
 .verify-sheet {
     border: 1px solid var(--p-gray-800);

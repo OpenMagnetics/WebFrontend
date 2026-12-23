@@ -1,4 +1,5 @@
 <script>
+import { escapeCloses } from 'WebSharedComponents/assets/js/escapeCloses.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useTaskQueueStore } from '../stores/taskQueue'
 import { useLocalDesignsStore } from '../stores/localDesigns'
@@ -10,6 +11,7 @@ import { startFromConverter, startFromRequirements, startEmptyBench, startFromFi
  * Continue lists the designs kept in this browser (src/stores/localDesigns.js), the last one first.
  */
 export default {
+    mixins: [escapeCloses((vm) => vm.open != null, (vm) => { vm.open = null; })],
     props: {
         dataTestLabel: { type: String, required: true },
     },
