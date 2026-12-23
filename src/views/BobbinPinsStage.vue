@@ -301,7 +301,7 @@ export default {
                             <template v-if="catalogue.bobbinsWithoutPins > 0">{{ ' ' + catalogue.bobbinsWithoutPins }} more {{ catalogue.bobbinsWithoutPins === 1 ? 'does' : 'do' }} not state {{ catalogue.bobbinsWithoutPins === 1 ? 'its' : 'their' }} pins.</template>
                         </p>
                         <p v-for="refused in catalogue.bobbinsRefused" :key="refused.name" class="pins-error" data-cy="Pins-catalogue-refused">{{ refused.name }} could not be read: {{ refused.reason }}</p>
-                        <table v-if="catalogueRows.length > 0" class="pins-table" data-cy="Pins-catalogue">
+                        <table v-if="catalogueRows.length > 0" class="pins-table pins-catalogue" data-cy="Pins-catalogue">
                             <thead>
                                 <tr>
                                     <th>Bobbin</th>
@@ -513,15 +513,16 @@ export default {
 }
 .pins-own {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     gap: 0.5rem 1rem;
-    align-items: center;
+    align-items: end;
     font-size: 0.85rem;
 }
 .pins-own label {
     display: flex;
-    align-items: center;
-    gap: 0.4rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
 }
 .pins-own .pins-wide {
     grid-column: span 2;
@@ -596,11 +597,32 @@ export default {
         grid-template-columns: minmax(0, 1fr);
         gap: 1rem;
     }
-    .pins-own {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .pins {
         padding: 0.75rem 1rem 1.5rem;
+    }
+}
+/* A phone: each bobbin takes two lines, its name with the button and its four numbers under them (ABT #3922). */
+@media (max-width: 767.98px) {
+    .pins-catalogue,
+    .pins-catalogue thead,
+    .pins-catalogue tbody {
+        display: block;
+    }
+    .pins-catalogue tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.2fr 1fr;
+        border-bottom: 1px solid var(--p-gray-800);
+    }
+    .pins-catalogue td,
+    .pins-catalogue th {
+        border-bottom: 0;
+    }
+    .pins-catalogue :is(td, th):first-child {
+        grid-area: 1 / 1 / 2 / 4;
+    }
+    .pins-catalogue :is(td, th).pins-go {
+        grid-area: 1 / 4;
+        width: auto;
     }
 }
 </style>

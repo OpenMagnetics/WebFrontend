@@ -112,7 +112,8 @@ export default {
 
 .bench-empty {
     margin: 4rem auto;
-    max-width: 34rem;
+    max-width: 36rem;
+    padding: 0 1rem;
 }
 .bench-empty h1 {
     font-size: 1.4rem;

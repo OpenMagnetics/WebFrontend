@@ -274,7 +274,8 @@ export default {
 .spec-main {
     min-width: 0;
     padding: 0.75rem 1rem 1.5rem;
-    overflow: auto;
+    /* Not a scroll box: the page scrolls, and the converter's button bar sticks to the window's foot. */
+    overflow-x: clip;
 }
 .spec-group {
     margin-bottom: 1.2rem;

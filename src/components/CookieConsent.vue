@@ -205,6 +205,7 @@ export default {
 
 /* Buttons */
 .om-consent-actions {
+    max-width: 100%;
     display: flex;
     gap: 0.6rem;
     flex-shrink: 0;

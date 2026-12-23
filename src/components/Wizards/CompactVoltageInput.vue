@@ -61,4 +61,8 @@ export default {
 .compact-voltage-input :deep(.dwt-title-row) {
     display: none;
 }
+/* Room for six digits beside the spinner: with less, the next field goes to its own row. */
+.compact-voltage-input :deep(.dwt-input) {
+    min-width: 5.75rem;
+}
 </style>

@@ -406,6 +406,11 @@ export default {
     width: 1%;
 }
 .kh-num { text-align: right; white-space: nowrap; }
+/* A phone: the quantities wrap, so every winding's column is seen (ABT #3922). */
+@container wizard (max-width: 420px) {
+    .kh-windings tbody th { white-space: normal; }
+    .kh-windings th, .kh-windings td { padding-inline: 4px; }
+}
 
 /* Several input voltages: the point's name after the section heading, and per-point part values. */
 .kh-delivered {

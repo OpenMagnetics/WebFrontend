@@ -877,6 +877,23 @@ export default {
         text-shadow: 0 1px 6px rgba(var(--p-primary-rgb), 0.25);
     }
 
+    /* Folded, the menu opens under the bar over its whole width (ABT #3922: beside the brand it ran off the screen). */
+    @media (max-width: 1199.98px) {
+        .om-header > .container-fluid {
+            flex-wrap: wrap;
+        }
+        .om-header .navbar-collapse {
+            flex: 0 0 100%;
+            max-width: 100%;
+            max-height: calc(100dvh - 60px);
+            overflow-y: auto;
+        }
+        .om-header .navbar-collapse .nav-item.d-flex {
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+    }
+
     /* Mobile toggler */
     .om-toggler {
         color: var(--p-primary) !important;

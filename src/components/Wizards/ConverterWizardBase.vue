@@ -1432,10 +1432,10 @@ export default {
       <button type="button" class="btn-close btn-close-sm" @click="onDismissError"></button>
     </div>
 
-    <div class="row g-2 mt-2">
+    <div class="row g-2 mt-2 wizard-columns">
       <!-- Column 1 -->
-      <div :class="col1Class">
-        <div class="d-flex flex-column gap-2">
+      <div :class="col1Class" class="wizard-col1">
+        <div class="d-flex flex-column gap-2 wizard-setup">
 
           <!-- Design Mode (only rendered if the wizard supplies the slot;
                AHB and PSHB intentionally omit it — see WIZARDS_GUIDE §3.5) -->
@@ -1466,6 +1466,8 @@ export default {
           </div>
           </div>
         </div>
+        <!-- In a page too narrow for three columns this block is a bar that stays in view (see the styles). -->
+        <div class="wizard-actions" data-cy="wizard-actions">
         <!-- Footer area below col1 (actions, inline error, etc.).
              resultsStale: the results on screen do not answer for the current inputs; wizards
              disable "Design Magnetic" on it until a new run (ABT #1520). -->
@@ -1496,10 +1498,11 @@ export default {
             <div v-if="designUpdateError" class="text-danger" style="font-size: 0.85rem;" data-cy="wizard-update-design-error">{{ designUpdateError }}</div>
           </div>
         </div>
+        </div>
       </div>
 
       <!-- Column 2 -->
-      <div :class="col2Class">
+      <div :class="col2Class" class="wizard-col2">
         <div class="d-flex flex-column gap-2">
 
           <!-- Input Voltage -->
@@ -1535,14 +1538,14 @@ export default {
       </div>
 
       <!-- Column 3: Visualization -->
-      <div :class="col3Class">
+      <div :class="col3Class" class="wizard-col3">
         <div class="d-flex flex-column gap-2">
 
           <!-- Waveforms Card -->
           <div class="compact-card simulation-card" :class="'h-100'">
             <div class="compact-header d-flex flex-wrap justify-content-between align-items-center gap-1">
               <span class="text-nowrap"><i class="pi pi-volume-up mr-1"></i>Waveforms</span>
-              <div class="d-flex align-items-center gap-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
                 <!-- Periods Selector -->
                 <div v-if="showPeriodsSelector" class="periods-selector">
                   <label class="periods-label">Periods:</label>
@@ -1702,7 +1705,56 @@ export default {
   overflow-wrap: normal;
 }
 
-.wizard-container { max-width: 1800px; margin: 0 auto; }
+/* Two fields stay beside each other only while each can show its number; else they go one under the other. */
+.wizard-container .pod-dim {
+  flex-basis: 13rem;
+}
+
+/* A two-line name keeps its distance from the next field's. */
+.wizard-container .compact-body .dim-container {
+  padding-block: 0.15rem;
+}
+
+.wizard-container { max-width: 1800px; margin: 0 auto; container: wizard / inline-size; }
+
+/* Three columns need about 1400 px of page: in less, their fields cut the numbers typed in them (ABT #3922). Then the
+   inputs are one column beside the results, and the buttons a bar at the foot that stays in view; in a phone's width
+   everything is one column. */
+@container wizard (max-width: 1400px) {
+  .wizard-container .wizard-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "setup waves" "inputs waves" "actions actions";
+    gap: 0.5rem;
+    margin-inline: 0;
+  }
+  .wizard-container .wizard-columns > .wizard-col1 { display: contents; }
+  .wizard-container .wizard-columns > .wizard-col2,
+  .wizard-container .wizard-columns > .wizard-col3 { width: auto; max-width: none; padding: 0; margin: 0; }
+  .wizard-container .wizard-setup { grid-area: setup; }
+  .wizard-container .wizard-col2 { grid-area: inputs; }
+  .wizard-container .wizard-col3 { grid-area: waves; }
+  .wizard-container .wizard-actions {
+    grid-area: actions;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 0.25rem 0 0.5rem;
+    background: var(--p-dark);
+    border-top: 1px solid var(--p-gray-800);
+  }
+}
+@container wizard (max-width: 860px) {
+  .wizard-container .wizard-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "setup" "inputs" "waves" "actions";
+  }
+}
+@container wizard (max-width: 420px) {
+  .wizard-container .compact-body { padding-inline: 0.6rem !important; }
+}
 
 /* Header Styles */
 .wizard-header { 
@@ -1782,7 +1834,7 @@ export default {
 
 /* Periods selector - using primary color tones */
 .periods-selector { display: flex; align-items: center; gap: 4px; }
-.periods-label { font-size: 0.75rem; color: var(--p-secondary); }
+.periods-label { font-size: 0.75rem; color: var(--p-gray-500); }
 .periods-select { background: rgba(var(--p-dark-rgb), 0.8); border: 1px solid rgb(from var(--om-primary) r g b / 0.3); border-radius: 4px; padding: 2px 6px; font-size: 0.75rem; color: inherit; }
 
 /* Design mode radio buttons */

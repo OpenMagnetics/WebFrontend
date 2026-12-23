@@ -563,4 +563,80 @@ export default {
 .fh-link {
     color: var(--p-primary);
 }
+
+/* Less than a wide window (ABT #3922): the picture goes under the words. */
+@media (max-width: 1199.98px) {
+    .fh-hero .fh-in,
+    .fh-mission-in,
+    .fh-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .fh-mission-in,
+    .fh-columns {
+        gap: 24px;
+    }
+}
+/* A phone or a narrow window: one column, the picture as wide as the page and its notes listed under it. */
+@media (max-width: 859.98px) {
+    .fh-in,
+    .fh-mission-in {
+        padding: 24px 16px;
+    }
+    .fh-how,
+    .fh-columns {
+        padding-inline: 16px;
+    }
+    .fh-left h1 {
+        font-size: 32px;
+    }
+    .fh-mission blockquote {
+        font-size: 30px;
+    }
+    .fh-how ol {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+    .fh-fig {
+        width: auto;
+        height: auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 16px;
+    }
+    .fh-leaders {
+        display: none;
+    }
+    .fh-picture,
+    .fh-note,
+    .fh-scale,
+    .fh-result {
+        position: static;
+        width: auto;
+        min-width: 0;
+    }
+    .fh-picture {
+        width: 100%;
+        height: auto;
+    }
+    .fh-picture,
+    .fh-scale,
+    .fh-result {
+        grid-column: 1 / -1;
+    }
+    .fh-scale {
+        order: 1;
+    }
+    .fh-note {
+        order: 2;
+    }
+    .fh-result {
+        order: 3;
+    }
+    .fh-way {
+        grid-template-columns: 34px minmax(0, 1fr);
+    }
+    .fh-way span {
+        grid-column: 2;
+    }
+}
 </style>
