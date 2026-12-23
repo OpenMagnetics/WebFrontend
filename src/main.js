@@ -175,7 +175,7 @@ app.config.globalProperties.$stateStore = useStateStore()
 // cookie is still valid, and start settings sync while logged in. Everything
 // is fire-and-forget — anonymous use must never wait on the account service.
 import { useAuthStore } from '/src/stores/auth'
-import { installProfileSettings, registerProfileSection, syncProfileSettings } from '/src/services/profileSettings'
+import { endProfileSession, installProfileSettings, registerProfileSection, syncProfileSettings } from '/src/services/profileSettings'
 import { useMagneticBuilderSettingsStore } from '/MagneticBuilder/src/stores/magneticBuilderSettings'
 const _authStore = useAuthStore()
 // Roaming sections (ABT #1099): each store's tunables, never navigation state
@@ -201,16 +201,28 @@ registerProfileSection('magneticBuilder', useMagneticBuilderSettingsStore(), [
     'layout',
 ])
 installProfileSettings(() => _authStore.isLoggedIn)
-_authStore.fetchMe().then(() => {
-    if (_authStore.isLoggedIn) {
-        syncProfileSettings()
+let _sessionUserId = null
+function followSession() {
+    const userId = _authStore.user?.id ?? null
+    if (_sessionUserId != null && userId !== _sessionUserId) {
+        // Signed out (or the session ended): nothing of that account may stay for the next one (ABT #3870).
+        endProfileSession()
+        const inventoryStore = useInventoryStore()
+        const partsInEngine = inventoryStore.scope !== 'public' && inventoryStore.context != null
+        inventoryStore.reset()
+        // The engine has no way to forget parts that were loaded into it: start it again. The open
+        // design is stored in the browser and comes back with the page.
+        if (partsInEngine) {
+            window.location.reload()
+        }
     }
-})
-_authStore.$subscribe(() => {
-    if (_authStore.isLoggedIn) {
-        syncProfileSettings()
+    _sessionUserId = userId
+    if (userId != null) {
+        syncProfileSettings(userId)
     }
-})
+}
+_authStore.fetchMe().then(followSession)
+_authStore.$subscribe(followSession)
 
 // Tab-scoped telemetry session ID (resets on tab close; not tied to user identity)
 const _sid = sessionStorage.getItem('om_telemetry_sid') || crypto.randomUUID()

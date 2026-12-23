@@ -25,12 +25,15 @@ import api from './accountApi'
  */
 
 const LOCAL_META_KEY = 'om_profile_sections';   // { [section]: updatedAt ISO } — this device's last edit
+// The account this device's stamps were last merged with. Stamps of one account say nothing about
+// another's: for a different account the server's sections win (ABT #3870).
+const LOCAL_OWNER_KEY = 'om_profile_owner';
 const PUSH_DEBOUNCE_MS = 2000;
 
 const sections = new Map();  // name → { store, keys, applying, timer }
 let isLoggedIn = () => false;
 let watchersInstalled = false;
-let synced = false;
+let syncedUser = null;
 
 /** Reactive status for the Account page. */
 export const profileSettingsStatus = reactive({
@@ -152,12 +155,27 @@ export function installProfileSettings(loggedIn) {
 }
 
 /**
- * Login (or boot with a live session): merge the account document with the
- * local sections, once per page load.
+ * Sign-out: the next login merges again, and an edit still waiting for its
+ * push is not sent to whoever signs in next.
  */
-export async function syncProfileSettings() {
-    if (synced) return;
-    synced = true;
+export function endProfileSession() {
+    syncedUser = null;
+    for (const section of sections.values()) {
+        clearTimeout(section.timer);
+        section.timer = null;
+    }
+}
+
+/**
+ * Login (or boot with a live session): merge the account document with the
+ * local sections, once per page load and account.
+ */
+export async function syncProfileSettings(userId) {
+    if (!userId) {
+        throw new Error('Profile settings: syncProfileSettings needs the id of the signed-in user');
+    }
+    if (syncedUser === userId) return;
+    syncedUser = userId;
     let document;
     try {
         const { data } = await api.get('/me/settings');
@@ -166,13 +184,17 @@ export async function syncProfileSettings() {
         profileSettingsStatus.error = null;
     }
     catch (error) {
-        synced = false;
+        syncedUser = null;
         profileSettingsStatus.error = error.message;
         console.error('Could not pull profile settings:', error.message);
         return;
     }
+    // Signed out, or another account signed in, while this one's document was on its way.
+    if (syncedUser !== userId) return;
     const serverSections = document?.sections ?? {};
-    const meta = readMeta();
+    const owner = localStorage.getItem(LOCAL_OWNER_KEY);
+    const meta = owner == null || owner === userId ? readMeta() : {};
+    localStorage.setItem(LOCAL_OWNER_KEY, userId);
     for (const [name, section] of sections) {
         const server = serverSections[name];
         const localAt = meta[name] ?? null;

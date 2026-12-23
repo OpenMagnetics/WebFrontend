@@ -122,8 +122,9 @@ export default {
                 var core = await this.taskQueueStore.calculateCoreData(coreAux, false);
                 core['functionalDescription']['shape'] = core['functionalDescription']['shape']['name'];
 
-                const inputs = this.masStore.mas.inputs;
-                inputs.designRequirements.maximumDimensions = this.crossReferencerStore.coreReferenceInputs.maximumDimensions;
+                // The search's own size limit goes into a copy: the open design keeps its requirements (ABT #3859).
+                const inputs = deepCopy(this.masStore.mas.inputs);
+                inputs.designRequirements.maximumDimensions = deepCopy(this.crossReferencerStore.coreReferenceInputs.maximumDimensions);
                 const auxString = crossReferencers.calculate_cross_referenced_core(JSON.stringify(core),
                                                                                         this.crossReferencerStore.coreReferenceInputs.numberTurns,
                                                                                         JSON.stringify(inputs),

@@ -8,13 +8,24 @@
 //      posting the MAS magnetic back to the Kirchhoff tab to bind into the converter.
 //
 // It only ever talks to the opener that launched us, and only when ?handoff=kirchhoff is present, so
-// a normal openmagnetics.com visit is unaffected.
+// a normal openmagnetics.com visit is unaffected. The opener must also be Kirchhoff: any site can open
+// this app and post to it, and an accepted message replaces the open design and makes its sender the
+// one the finished design is sent to (ABT #3868).
 import { ref } from 'vue'
 import { useMasStore } from '/src/stores/mas'
 import { useTaskQueueStore } from '/src/stores/taskQueue'
 
 // Reactive flag the adviser UI reads to show a "Send to Kirchhoff" button on each advised design.
 export const kirchhoffHandoff = ref(null)   // { ref, origin } while a handoff is active, else null
+
+const KIRCHHOFF_ORIGIN = 'https://kirchhoff.openconverters.com'
+const isLocalHost = (hostname) => hostname === 'localhost' || hostname === '127.0.0.1'
+
+// A Kirchhoff on this machine may only drive an OpenMagnetics on this machine (development and tests).
+export function isKirchhoffOrigin(origin, ownHostname = window.location.hostname) {
+  if (origin === KIRCHHOFF_ORIGIN) return true
+  return isLocalHost(ownHostname) && /^https?:\/\//.test(origin) && isLocalHost(new URL(origin).hostname)
+}
 
 let opener = null
 let handoffRef = null
@@ -64,7 +75,7 @@ export async function sendMagneticToKirchhoff(mas) {
     return false
   }
   const payload = await attachNgspiceSubcircuit(JSON.parse(JSON.stringify(mas)))  // plain data — postMessage needs structured-cloneable
-  opener.postMessage({ source: 'openmagnetics', type: 'magnetic', ref: handoffRef, mas: payload }, openerOrigin || '*')
+  opener.postMessage({ source: 'openmagnetics', type: 'magnetic', ref: handoffRef, mas: payload }, openerOrigin)
   return true
 }
 
@@ -87,7 +98,7 @@ export async function sendMagneticListToKirchhoff(advises) {
     })
   }
   opener.postMessage({ source: 'openmagnetics', type: 'magnetics', ref: handoffRef, advises: list,
-                       droppedInvalid: advises.length - valid.length }, openerOrigin || '*')
+                       droppedInvalid: advises.length - valid.length }, openerOrigin)
   return true
 }
 
@@ -97,8 +108,19 @@ export function installKirchhoffHandoff(router) {
   opener = window.opener
 
   window.addEventListener('message', (ev) => {
-    if (ev.data?.source !== 'kirchhoff') return
-    if (ev.data.type === 'mas-inputs') {
+    if (ev.data?.source !== 'kirchhoff' || ev.source !== opener) return
+    if (!isKirchhoffOrigin(ev.origin)) {
+      console.error(`Kirchhoff handoff: refused a message from ${ev.origin}, which is not Kirchhoff`)
+      return
+    }
+    // One handoff per tab: a repeated answer to our repeated 'ready' must not reset the design again.
+    if (ev.data.type === 'mas-inputs' && handoffRef == null) {
+      const { ref: sentRef, inputs } = ev.data
+      if (!sentRef || inputs?.designRequirements == null || !(inputs.operatingPoints?.length > 0)) {
+        console.error('Kirchhoff handoff: refused inputs without a reference, design requirements or operating points; '
+                      + 'the open design is kept')
+        return
+      }
       openerOrigin = ev.origin
       handoffRef = ev.data.ref
       const masStore = useMasStore()

@@ -80,19 +80,14 @@ export default {
         errorLines() {
             return this.errorMessages.split('\n').map(line => line.trim()).filter(line => line != '');
         },
+        currentExcitation() {
+            return this.masStore.mas.inputs.operatingPoints[this.currentOperatingPointIndex]?.excitationsPerWinding?.[this.currentWindingIndex];
+        },
         excitationSelectorDisabled() {
             return this.$stateStore.operatingPoints.modePerPoint[this.currentOperatingPointIndex] !== this.$stateStore.OperatingPointsMode.Manual && this.$stateStore.operatingPoints.modePerPoint[this.currentOperatingPointIndex] !== this.$stateStore.OperatingPointsMode.CircuitSimulatorImport && this.$stateStore.operatingPoints.modePerPoint[this.currentOperatingPointIndex] !== this.$stateStore.OperatingPointsMode.HarmonicsList;
         },
         canContinue() {
             var allSet = true;
-
-            if (this.masStore.hasMirroredWindings) {
-                for (var operatingPointIndex = 0; operatingPointIndex < this.masStore.mas.inputs.operatingPoints.length; operatingPointIndex++) {
-                    for (var windingIndex = 0; windingIndex < this.masStore.mas.magnetic.coil.functionalDescription.length; windingIndex++) {
-                        this.masStore.mas.inputs.operatingPoints[operatingPointIndex].excitationsPerWinding[windingIndex] = this.masStore.mas.inputs.operatingPoints[this.currentOperatingPointIndex].excitationsPerWinding[this.currentWindingIndex];
-                    }
-                }
-            }
 
             this.errorMessages = "";
             for (var operatingPointIndex = 0; operatingPointIndex < this.masStore.mas.inputs.operatingPoints.length; operatingPointIndex++) {
@@ -152,6 +147,10 @@ export default {
         // Continue button in sync the moment a winding becomes processed.
         canContinue(value) {
             this.emitCanContinue();
+        },
+        // An excitation replaced as a whole (an imported waveform, another point chosen) reaches the mirrored windings too.
+        currentExcitation() {
+            this.mirrorWindings();
         },
     },
     mounted () {
@@ -259,7 +258,26 @@ export default {
         // every evaluation and then dropped on the floor, which is why the
         // button could only say "Fix Errors". Ship the reasons with the
         // verdict so the sidebar can list them.
+        // A common-mode choke's windings carry the same excitation: within the point being edited they all follow the
+        // winding on screen. Every other point keeps its own values; only a winding it lacks is filled, from that
+        // same point's first one (ABT #3858).
+        mirrorWindings() {
+            if (!this.masStore.hasMirroredWindings) return;
+            const numberWindings = this.masStore.mas.magnetic.coil.functionalDescription.length;
+            this.masStore.mas.inputs.operatingPoints.forEach((operatingPoint, operatingPointIndex) => {
+                const excitations = operatingPoint.excitationsPerWinding;
+                const isCurrent = operatingPointIndex == this.currentOperatingPointIndex;
+                const source = isCurrent ? excitations[this.currentWindingIndex] : excitations.find((excitation) => excitation != null);
+                if (source == null) return;
+                for (let windingIndex = 0; windingIndex < numberWindings; windingIndex++) {
+                    if (isCurrent ? excitations[windingIndex] !== source : excitations[windingIndex] == null) {
+                        excitations[windingIndex] = source;
+                    }
+                }
+            });
+        },
         emitCanContinue() {
+            this.mirrorWindings();
             const canContinue = this.canContinue;
             const errors = canContinue
                 ? []
