@@ -132,9 +132,9 @@ test.describe('Adviser — Insulation Adviser (standalone)', () => {
     await expect(clearance, 'a complete input must compute a clearance').toBeVisible({ timeout: 15000 });
 
     await page.evaluate(() => {
-      const app = document.querySelector('#app').__vue_app__;
-      const mas = app.config.globalProperties.$pinia._s.get('mas').mas;
-      delete mas.inputs.operatingPoints[0].excitationsPerWinding[0].voltage;
+      // The coordinator works on its own copy of the inputs (ABT #3859).
+      const coordinator = window.__omFindComponent((i) => i.proxy?.calculateInsulation && i.proxy.inputs);
+      delete coordinator.inputs.operatingPoints[0].excitationsPerWinding[0].voltage;
     });
     // Any input edit re-runs the coordination with the broken excitation.
     const frequency = page.locator('[data-cy$="-SwitchingFrequency-number-input"] input').first();

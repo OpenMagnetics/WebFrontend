@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useMasStore } from '../../stores/mas'
-import { toTitleCase, toPascalCase } from 'WebSharedComponents/assets/js/utils.js'
+import { toTitleCase, toPascalCase, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
 import { defaultDesignRequirements, defaultOperatingPointExcitationForInsulation, defaultOperatingPoint, defaultOperatingConditions } from 'WebSharedComponents/assets/js/defaults.js'
 import InsulationSimple from './InsulationAdviser/InsulationSimple.vue'
 import DimensionReadOnly from 'WebSharedComponents/DataInput/DimensionReadOnly.vue'
@@ -50,34 +50,37 @@ export default {
     },
     data() {
         const masStore = useMasStore();
-        if (masStore.mas.inputs.designRequirements['insulation'] == null) {
-            masStore.mas.inputs.designRequirements['insulation'] = defaultDesignRequirements['insulation'];
+        // The coordinator starts from the open design and works on its own copy: its defaults and the values
+        // tried here never change the design (ABT #3859).
+        const inputs = deepCopy(masStore.mas.inputs);
+        if (inputs.designRequirements['insulation'] == null) {
+            inputs.designRequirements['insulation'] = deepCopy(defaultDesignRequirements['insulation']);
         }
-        if (masStore.mas.inputs.designRequirements['wiringTechnology'] == null) {
-            masStore.mas.inputs.designRequirements['wiringTechnology'] = defaultDesignRequirements['wiringTechnology'];
+        if (inputs.designRequirements['wiringTechnology'] == null) {
+            inputs.designRequirements['wiringTechnology'] = deepCopy(defaultDesignRequirements['wiringTechnology']);
         }
-        if (masStore.mas.inputs.operatingPoints == null || masStore.mas.inputs.operatingPoints.length == 0) {
-            masStore.mas.inputs.operatingPoints = [
+        if (inputs.operatingPoints == null || inputs.operatingPoints.length == 0) {
+            inputs.operatingPoints = [
                 {
-                    "conditions": defaultOperatingConditions,
-                    "excitationsPerWinding": [defaultOperatingPointExcitationForInsulation],
+                    "conditions": deepCopy(defaultOperatingConditions),
+                    "excitationsPerWinding": [deepCopy(defaultOperatingPointExcitationForInsulation)],
                 }
             ];
         }
 
-        if (masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0] == null) {
-            masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0] = defaultOperatingPointExcitationForInsulation;
+        if (inputs.operatingPoints[0].excitationsPerWinding[0] == null) {
+            inputs.operatingPoints[0].excitationsPerWinding[0] = deepCopy(defaultOperatingPointExcitationForInsulation);
         }
         // A previously-active operatingPoint may have no `voltage` block at
         // all (e.g. coming from MagneticAdviser, which only sets `current`).
         // The calc needs voltage.processed.peak — patch in the insulation
         // defaults for any missing pieces so we never feed NaN to the WASM.
-        const exc = masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0];
+        const exc = inputs.operatingPoints[0].excitationsPerWinding[0];
         if (exc.voltage == null) {
-            exc.voltage = defaultOperatingPointExcitationForInsulation.voltage;
+            exc.voltage = deepCopy(defaultOperatingPointExcitationForInsulation.voltage);
         }
         if (exc.voltage.processed == null) {
-            exc.voltage.processed = defaultOperatingPointExcitationForInsulation.voltage.processed;
+            exc.voltage.processed = deepCopy(defaultOperatingPointExcitationForInsulation.voltage.processed);
         }
         if (exc.frequency == null) {
             exc.frequency = defaultOperatingPointExcitationForInsulation.frequency;
@@ -89,7 +92,7 @@ export default {
         const insulation = {}
 
         return {
-            masStore,
+            inputs,
             standardsToDisable,
             insulation,
             resultFields: INSULATION_RESULT_FIELDS,
@@ -110,11 +113,11 @@ export default {
         calculateInsulation() {
             insulationCoordinator.ready.then(_ => {
                 try {
-                    const exc = this.masStore.mas.inputs.operatingPoints?.[0]?.excitationsPerWinding?.[0];
+                    const exc = this.inputs.operatingPoints?.[0]?.excitationsPerWinding?.[0];
                     if (exc?.voltage?.processed && Number.isFinite(Number(exc.voltage.processed.peak))) {
                         exc.voltage.processed.peakToPeak = 2 * Number(exc.voltage.processed.peak);
                     }
-                    const raw = insulationCoordinator.calculate_insulation(JSON.stringify(this.masStore.mas.inputs));
+                    const raw = insulationCoordinator.calculate_insulation(JSON.stringify(this.inputs));
                     const parsed = JSON.parse(raw);
                     if (!parsed.errorMessage) {
                         const missing = INSULATION_RESULT_FIELDS.filter((field) => !isInsulationValue(parsed[field.key]));
@@ -158,7 +161,7 @@ export default {
                         <InsulationExtraInputs
                             :dataTestLabel="dataTestLabel + '-Insulation'"
                             :defaultValue="defaultOperatingPointExcitationForInsulation"
-                            v-model="masStore.mas.inputs.operatingPoints[0].excitationsPerWinding[0]"
+                            v-model="inputs.operatingPoints[0].excitationsPerWinding[0]"
                             :valueFontSize="$styleStore.insulationAdviser.inputFontSize"
                             :titleFontSize="$styleStore.insulationAdviser.inputTitleFontSize"
                             :labelBgColor="$styleStore.insulationAdviser.inputLabelBgColor"
@@ -174,7 +177,7 @@ export default {
                     :defaultValue="defaultDesignRequirements.insulation"
                     :showTitle="false"
                     :standardsToDisable="standardsToDisable"
-                    v-model="masStore.mas.inputs.designRequirements"
+                    v-model="inputs.designRequirements"
                     :valueFontSize="$styleStore.insulationAdviser.inputFontSize"
                     :titleFontSize="$styleStore.insulationAdviser.inputTitleFontSize"
                     :labelBgColor="$styleStore.insulationAdviser.inputLabelBgColor"

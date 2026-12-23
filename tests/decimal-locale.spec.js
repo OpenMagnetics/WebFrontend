@@ -20,9 +20,9 @@ async function typedFrequency(page, text) {
   await input.press('Enter');
   await expect(input).toHaveValue('3.3');
   return page.evaluate(() => {
-    const app = document.querySelector('#app').__vue_app__;
-    const mas = app.config.globalProperties.$pinia._s.get('mas').mas;
-    return mas.inputs.operatingPoints[0].excitationsPerWinding[0].frequency;
+    // The coordinator works on its own copy of the inputs (ABT #3859): the typed value lands there.
+    const coordinator = window.__omFindComponent((i) => i.proxy?.calculateInsulation && i.proxy.inputs);
+    return coordinator.inputs.operatingPoints[0].excitationsPerWinding[0].frequency;
   });
 }
 

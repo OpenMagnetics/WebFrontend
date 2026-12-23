@@ -3,7 +3,8 @@
  *
  * Opening a page or a tool must not change the design the user has open.
  *   ABT #3858: the Operating Points page copied the point on screen over all the others on a common-mode choke.
- *   ABT #3859: the Core Cross-Referencer wrote its own maximum dimensions into the design.
+ *   ABT #3859: the Insulation Coordinator wrote its default insulation, wiring technology and peak-to-peak voltage
+ *              into the design; the Core Cross-Referencer wrote its own maximum dimensions.
  *   ABT #3868: any site could open the app with ?handoff=kirchhoff and replace the design.
  */
 import fs from 'node:fs';
@@ -50,6 +51,19 @@ test('KEEP-1: the Operating Points page keeps the other points of a common-mode 
   await page.locator('[data-cy="MagneticBuilder-OperatingPoints-select-operating-point-1-button"]').click();
   await expect(page.locator('[data-cy="MagneticBuilder-OperatingPoints-select-operating-point-0-button"]')).toBeVisible();
   expect(currentsOf(await inputsOf(page))).toEqual(before);
+});
+
+test('KEEP-2: the Insulation Coordinator leaves the design as it was (ABT #3859)', async ({ page }) => {
+  const mas = fixture('default_two_winding_pq2715.json');
+  delete mas.inputs.designRequirements.insulation;
+  delete mas.inputs.designRequirements.wiringTechnology;
+  await open(page, mas);
+  const before = await inputsOf(page);
+  expect(before.designRequirements.insulation ?? null).toBeNull();
+
+  await goTo(page, 'InsulationAdviser');
+  await expect(page.locator('[data-cy$="-Clearance-number-label"]').first(), 'the coordinator still calculates').toBeVisible({ timeout: 90_000 });
+  expect(await inputsOf(page)).toEqual(before);
 });
 
 test('KEEP-3: the Core Cross-Referencer keeps the size limit of the design (ABT #3859)', async ({ page }) => {
