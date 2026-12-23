@@ -116,9 +116,22 @@ export default {
                 }
             });
             const pinRadius = 10;
+            // The sizes to check against the board: the pitch between two neighbours of the first row, and the rows apart.
+            const first = [...rows[0].pins].sort((a, b) => a.x - b.x);
+            const outer = rows.map((row) => row.at).sort((a, b) => a - b);
+            const pitch = first.length < 2 ? null : {
+                x1: cx + first[0].x * scale, x2: cx + first[1].x * scale, y: cy - rows[0].at * scale + (rows[0].at <= 0 ? 4.6 : -4.2) * pinRadius,
+                text: mm(first[1].x - first[0].x),
+            };
+            const rowsApart = rows.length < 2 ? null : {
+                x: cx + halfX * scale + 2.2 * pinRadius, y1: cy - outer[0] * scale, y2: cy - outer[outer.length - 1] * scale,
+                text: mm(outer[outer.length - 1] - outer[0]),
+            };
             return {
                 width,
                 height,
+                pitch,
+                rowsApart,
                 core: { x: cx - (processed.width / 2) * scale, y: cy - (coreAcross / 2) * scale, w: processed.width * scale, h: coreAcross * scale },
                 pins: this.pins.map((pin) => {
                     const user = usedBy.get(pin.name) ?? null;
@@ -332,10 +345,6 @@ export default {
                             <button type="button" class="pins-btn" data-cy="Pins-show-all" @click="showAll = !showAll">{{ showAll ? 'Show fewer' : 'Show all' }}</button>
                         </p>
                     </template>
-                    <p v-if="rewindNeeded" class="pins-notice" role="status" data-cy="Pins-rewind">
-                        The bobbin changed, so the coil is not wound yet.
-                        <button type="button" class="pins-btn pins-btn-main" data-cy="Pins-open-bench" @click="openBench">Wind it on the bench</button>
-                    </p>
 
                     <h2>My bobbin is not listed</h2>
                     <p v-if="perColumnBobbins" class="pins-lead">This design has one bobbin per core column; pins can be added only to a single bobbin.</p>
@@ -362,6 +371,10 @@ export default {
 
                 <div>
                     <h2>Which pin each winding uses</h2>
+                    <p v-if="rewindNeeded" class="pins-notice" role="status" data-cy="Pins-rewind">
+                        The bobbin changed, so the coil is not wound yet.
+                        <button type="button" class="pins-btn pins-btn-main" data-cy="Pins-open-bench" @click="openBench">Wind it on the bench</button>
+                    </p>
                     <p v-if="drawing == null" class="pins-lead" data-cy="Pins-none">The bobbin has no pins yet: choose a catalogue bobbin or add your own.</p>
                     <template v-else>
                         <p class="pins-lead">Choose a winding end, then press its pin, or choose it in the table.</p>
@@ -372,6 +385,14 @@ export default {
                                 <circle :cx="pin.cx" :cy="pin.cy" :r="pin.r" :style="pin.colour ? { fill: pin.colour, stroke: pin.colour } : null" :class="{ 'pins-pin-free': pin.colour == null }" />
                                 <text :x="pin.cx" :y="pin.cy + 4" text-anchor="middle" :class="pin.colour ? 'pins-pin-text-used' : 'pins-pin-text'">{{ pin.name }}</text>
                                 <text v-if="pin.label" :x="pin.cx" :y="pin.labelY" text-anchor="middle" class="pins-pin-label" :style="{ fill: pin.colour }">{{ pin.label }}</text>
+                            </g>
+                            <g v-if="drawing.pitch" class="pins-size" data-cy="Pins-size-pitch">
+                                <path :d="`M${drawing.pitch.x1} ${drawing.pitch.y - 5}v10M${drawing.pitch.x1} ${drawing.pitch.y}H${drawing.pitch.x2}M${drawing.pitch.x2} ${drawing.pitch.y - 5}v10`" />
+                                <text :x="drawing.pitch.x2 + 6" :y="drawing.pitch.y + 4">{{ drawing.pitch.text }} between pins</text>
+                            </g>
+                            <g v-if="drawing.rowsApart" class="pins-size" data-cy="Pins-size-rows">
+                                <path :d="`M${drawing.rowsApart.x - 5} ${drawing.rowsApart.y1}h10M${drawing.rowsApart.x} ${drawing.rowsApart.y1}V${drawing.rowsApart.y2}M${drawing.rowsApart.x - 5} ${drawing.rowsApart.y2}h10`" />
+                                <text :transform="`translate(${drawing.rowsApart.x + 14} ${(drawing.rowsApart.y1 + drawing.rowsApart.y2) / 2}) rotate(-90)`" text-anchor="middle">{{ drawing.rowsApart.text }} between rows</text>
                             </g>
                         </svg>
                         <table class="pins-table" data-cy="Pins-assignment">
@@ -562,6 +583,14 @@ export default {
 .pins-core {
     fill: var(--p-gray-800);
     stroke: var(--p-gray-600);
+}
+.pins-size path {
+    fill: none;
+    stroke: var(--p-gray-400);
+}
+.pins-size text {
+    fill: var(--p-gray-400);
+    font-size: 12px;
 }
 .pins-core-text {
     fill: var(--p-gray-400);

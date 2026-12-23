@@ -4,6 +4,7 @@
  * FLOW-NEXT-1: the canvas says what will be drawn, then draws the core before a coil exists; Verify's line leads on
  *              to Release when nothing fails; Release says what still fails.
  * FLOW-MENU-1: Escape closes View, New and History; History names no address; the design has one name.
+ * FLOW-SPEC-1: Requirements and Operating points in the flow are plain: no gradients, coloured bars or joined dots.
  * FLOW-SET-1:  Settings' headings and help can be read, without the classic builder's own choices.
  */
 import { test, expect } from './_coverage.js';
@@ -83,4 +84,45 @@ test('FLOW-SET-1: Settings can be read and offers what the bench has', async ({ 
     });
     await dialog.screenshot({ path: test.info().outputPath('settings.png') });
     expect(faint).toEqual([]);
+});
+
+test('FLOW-SPEC-1: the requirements and operating points are plain pages', async ({ page }) => {
+    // What the charts write on their canvases.
+    await page.evaluate(() => {
+        window.__canvasTexts = new Set();
+        const fillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { window.__canvasTexts.add(String(text)); return fillText.call(this, text, ...rest); };
+    });
+    await cy(page, 'DesignFlow-stage-specify').click();
+    await cy(page, 'Specify-way-requirements').click();
+    const main = cy(page, 'Specify-requirements');
+    for (const panel of ['.dr-list-panel', '.dr-detail-panel', '.op-panel', '.op-detail-panel']) {
+        await expect(main.locator(panel).first()).toBeVisible({ timeout: 60000 });
+    }
+    await page.screenshot({ path: test.info().outputPath('requirements.png') });
+    await main.locator('.op-panel').first().scrollIntoViewIfNeeded();
+    await main.locator('.op-panel').first().evaluate((panel) => panel.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: test.info().outputPath('points.png') });
+    // A required cell keeps its hairline (an inset shadow), so shadows are looked for on the panels only.
+    expect(await main.evaluate((root) => {
+        const found = [];
+        for (const element of root.querySelectorAll('.dr-list-panel, .dr-detail-panel, .op-panel, .op-detail-panel, .dr-bus, .dr-cell-required, .op-cell, .wo-card')) {
+            const own = getComputedStyle(element);
+            const before = getComputedStyle(element, '::before');
+            if (own.backgroundImage !== 'none') found.push(`${element.className}: gradient`);
+            if (element.matches('[class*="-panel"]') && own.boxShadow !== 'none') found.push(`${element.className}: shadow`);
+            if (own.borderTopColor !== own.borderBottomColor || own.borderTopWidth !== own.borderBottomWidth) found.push(`${element.className}: coloured edge`);
+            if (element.matches('.dr-bus, .dr-cell-required, .op-cell') && before.content !== 'none' && before.display !== 'none') found.push(`${element.className}: mark`);
+        }
+        for (const name of root.querySelectorAll('.wo-card .dim-ro-label')) if (name.scrollWidth > name.clientWidth + 1 && getComputedStyle(name).overflow !== 'visible') found.push(`name cut: ${name.textContent.trim()}`);
+        return found;
+    })).toEqual([]);
+    // The waveforms' time axis is in seconds with a prefix, never in powers of ten.
+    // Read from a fresh draw: the chart's first one, before it has data, has an empty axis.
+    await page.evaluate(() => window.__canvasTexts.clear());
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await expect.poll(() => page.evaluate(() => window.__canvasTexts.has('Current') && [...window.__canvasTexts].some((text) => /s$/.test(text)))).toBe(true);
+    const ticks = await page.evaluate(() => [...window.__canvasTexts].filter((text) => /^[-0-9.e]+ ?[mμµn]?s$/.test(text)));
+    expect(ticks.length).toBeGreaterThan(2);
+    expect(ticks.filter((label) => !/^(0|[0-9.]+ [mμµn]s)$/.test(label))).toEqual([]);
 });

@@ -51,3 +51,11 @@ test('SHEET-ROWS-6 the margin is to the nearest limit, negative past it, and abs
     expect(marginToLimit({ maximum: 200 }, 220).share).toBeCloseTo(-0.1);
     expect(marginToLimit({ nominal: 5 }, 5)).toBeNull();
 });
+
+test('SHEET-ROWS-7 turns pushed into the core by the turns under them fail, and the fit is not also listed as passed', () => {
+    const rows = findingRows([finding('TURN_RIDE_MEETS_CORE', null)], twoPoints);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].verdict).toBe(Verdict.Fail);
+    expect(rows[0].title).toBe('Turns pushed into the core');
+    expect(engineCheckRows(simulated, [finding('TURN_RIDE_MEETS_CORE', null)]).map((r) => r.key)).not.toContain(EngineCheck.Fit);
+});

@@ -2,7 +2,7 @@
 import { useMasStore } from '../../../../stores/mas'
 import { Chart,
          registerables } from 'chart.js'
-import { removeTrailingZeroes,
+import { removeTrailingZeroes, formatUnit,
          roundWithDecimals } from 'WebSharedComponents/assets/js/utils.js'
 import { themeColor, themeRgba, themeVarRgba, chartTooltipTheme, seriesLabelColor } from '../../../../assets/js/chartTheme.js'
 import 'chartjs-plugin-dragdata'
@@ -251,10 +251,8 @@ export default {
                         padding: 4,
                         maxRotation: 0,
                         callback: function(value, index, values) {
-                            const exp = Math.floor(Math.log10(modelValue.frequency))
-                            const base = 10 ** exp
-                            value = removeTrailingZeroes(value * base * 10)
-                            return value + "e-" + (exp + 1) + "s";
+                            const aux = formatUnit(value, 's')
+                            return value == 0 ? '0' : `${removeTrailingZeroes(aux.label, 2)} ${aux.unit}`;
                         }
                     },
                     grid: {

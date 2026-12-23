@@ -415,6 +415,38 @@ export default {
     border-radius: 0;
     padding-left: 0;
 }
+/* Requirements and operating points: plain panels and a plain list, no bars, gradients or joined dots (ABT #3926). */
+.spec-main :deep(:is(.dr-list-panel, .dr-detail-panel, .op-panel, .op-detail-panel)) {
+    background: none;
+    border: 1px solid var(--p-gray-800);
+    border-radius: 6px;
+    box-shadow: none;
+}
+.spec-main :deep(.dr-bus::before),
+.spec-main :deep(.dr-cell-required::before) {
+    display: none;
+}
+.spec-main :deep(.op-detail-body .op-cell::before) {
+    display: none;
+}
+.spec-main :deep(:is(.wo-card, .wso-body .wso-tile, .wco-card)) {
+    background: none;
+    border: 1px solid var(--p-gray-800);
+    border-radius: 6px;
+}
+.spec-main :deep(.wco-swatch) {
+    display: none;
+}
+.spec-main :deep(:is(.wo-body, .wso-body) .dim-ro-label) {
+    overflow: visible;
+    white-space: normal;
+}
+.spec-main :deep(.kh-tile) {
+    background: none;
+    border-top: 0;
+    border-radius: 0;
+    padding: 4px 8px 4px 0;
+}
 .spec-main :deep(.wizard-icon-container) {
     display: none;
 }

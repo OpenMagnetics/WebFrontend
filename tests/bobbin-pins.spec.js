@@ -172,6 +172,15 @@ test.describe('Pins of the bobbin', () => {
         const drawing = page.locator('[data-cy="Pins-drawing"]');
         await expect(drawing).toBeVisible({ timeout: 60000 });
         await expect(drawing.locator('[data-cy^="Pins-pin-"]')).toHaveCount(8);
+        // The two sizes to check against the board are drawn on the map, as typed.
+        await expect(drawing.locator('[data-cy="Pins-size-pitch"]')).toHaveText(/^\s*5(\.0+)? mm between pins\s*$/);
+        await expect(drawing.locator('[data-cy="Pins-size-rows"]')).toHaveText(new RegExp(`^\\s*${Math.ceil(depth * 1000) + 6}(\\.0+)? mm between rows\\s*$`));
+        const box = await drawing.boundingBox();
+        for (const size of ['pitch', 'rows']) {
+            const label = await drawing.locator(`[data-cy="Pins-size-${size}"] text`).boundingBox();
+            expect(label.x >= box.x && label.x + label.width <= box.x + box.width && label.y >= box.y && label.y + label.height <= box.y + box.height, `the ${size} label is inside the map`).toBe(true);
+        }
+        await page.locator('[data-cy="Pins"]').screenshot({ path: test.info().outputPath('pins.png') });
         expect(await page.evaluate(`${store('mas')}.mas.magnetic.coil.bobbin.processedDescription.pins.length`)).toBe(8);
         expect(await page.evaluate(`${store('mas')}.mas.magnetic.coil.turnsDescription.length`)).toBe(turnsBefore);
 
