@@ -5,7 +5,8 @@ import { useTaskQueueStore } from '../../stores/taskQueue'
 import { nextTick } from 'vue'
 import Slider from '@vueform/slider'
 import { removeTrailingZeroes, toTitleCase, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
-import { engineAbortMessage } from 'WebSharedComponents/assets/js/mkfRuntime'
+import { useCandidateSearchStore } from '../../stores/candidateSearch'
+import { engineAbortMessage, MkfCallAbortedError } from 'WebSharedComponents/assets/js/mkfRuntime'
 import { magneticAdviserWeights } from 'WebSharedComponents/assets/js/defaults.js'
 import { currentSignRefusalOf, CurrentSignCalculation } from 'WebSharedComponents/assets/js/currentSignRefusal.js'
 import CurrentSignOffer from 'WebSharedComponents/Common/CurrentSignOffer.vue'
@@ -29,6 +30,12 @@ const theme = {
   dark: style.getPropertyValue('--p-dark'),
   white: style.getPropertyValue('--p-white'),
 };
+
+/** 75 -> "1 min 15 s". */
+function secondsText(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    return minutes === 0 ? `${seconds} s` : `${minutes} min ${seconds % 60} s`;
+}
 
 export default {
     emits: ["canContinue"],
@@ -59,26 +66,23 @@ export default {
             this.$settingsStore.magneticAdviserSettings.weights = magneticAdviserWeights;
         }
 
-        const loading = false;
-        const dataUptoDate = false;
-
         return {
             adviseCacheStore,
             masStore,
             taskQueueStore,
-            loading,
-            dataUptoDate,
+            // What a run leaves on the page. Explore's lives in a store: its search goes on while the user is on
+            // another page.
+            // adviserError: why the last run produced nothing, shown where the results go. An adviser run the
+            // engine watchdog aborted (or lost to an engine restart) used to leave only
+            // "No Results Yet" on the page and the reason in the console.
+            // currentSignRefusal: set instead of adviserError when the engine refused a winding's current for its
+            // sign: the page offers to invert it (ABT #3527).
+            run: this.asStage ? useCandidateSearchStore()
+                : { loading: false, dataUptoDate: false, droppedInvalidAdvises: 0, adviserError: null, currentSignRefusal: null },
+            now: Date.now(),
             currentAdviseToShow: 0,
             detailMas: null,
             adviseDetailsVisible: false,
-            droppedInvalidAdvises: 0,
-            // Why the last run produced nothing, shown where the results go. An adviser run the
-            // engine watchdog aborted (or lost to an engine restart) used to leave only
-            // "No Results Yet" on the page and the reason in the console.
-            adviserError: null,
-            // Set instead of adviserError when the engine refused a winding's current for its sign: the page
-            // offers to invert it (ABT #3527).
-            currentSignRefusal: null,
         }
     },
     computed: {
@@ -89,28 +93,33 @@ export default {
             }
             return titledFilters;
         },
+        /** How long Explore's search has been running. */
+        waited() {
+            return secondsText(Math.max(0, Math.round((this.now - this.run.startedAt) / 1000)));
+        },
         // Active only when Kirchhoff opened us to design a magnetic (?handoff=kirchhoff).
         kirchhoffActive() { return kirchhoffHandoff.value != null; },
     },
     mounted () {
+        if (this.asStage) this.clock = setInterval(() => { this.now = Date.now(); }, 1000);
         // Came from Kirchhoff and no advises yet → run the adviser immediately so the user just sees
         // "Analyzing…" then the results, with no manual clicks.
-        if (this.kirchhoffActive && this.adviseCacheStore.noMasAdvises()) {
+        if (this.kirchhoffActive && !this.run.loading && this.adviseCacheStore.noMasAdvises()) {
             this.calculateAdvises();
         }
         // If we already have advises cached, show them as up-to-date
-        if (!this.adviseCacheStore.noMasAdvises()) {
+        if (!this.run.loading && !this.adviseCacheStore.noMasAdvises()) {
             // ABT #260: the advise cache is persisted — a cache written before the validity
             // filter existed may still hold INVALID (failed-validity-filter) rows. Drop them.
             const cached = this.adviseCacheStore.currentMasAdvises.filter((a) => masIsBuildable(a.mas));
-            this.droppedInvalidAdvises = this.adviseCacheStore.currentMasAdvises.length - cached.length;
-            if (this.droppedInvalidAdvises > 0) {
+            this.run.droppedInvalidAdvises = this.adviseCacheStore.currentMasAdvises.length - cached.length;
+            if (this.run.droppedInvalidAdvises > 0) {
                 this.adviseCacheStore.currentMasAdvises = cached;
                 if (this.$userStore.magneticAdviserSelectedAdvise >= cached.length) {
                     this.$userStore.magneticAdviserSelectedAdvise = cached.length > 0 ? 0 : null;
                 }
             }
-            this.dataUptoDate = true;
+            this.run.dataUptoDate = true;
             this.currentAdviseToShow = this.adviseCacheStore.currentMasAdvises.length - 1;
         }
         // Otherwise, don't auto-launch - let user click the button
@@ -118,12 +127,25 @@ export default {
             this.$emit("canContinue", false, ["Run the adviser and pick one of the designs it proposes."]);
         }
     },
+    beforeUnmount() {
+        clearInterval(this.clock);
+    },
     methods: {
+        secondsText,
+        /** Explore's search runs on an engine of its own (ABT #3924): the bench keeps working, and it can be cancelled. */
+        searchSignal() {
+            if (!this.asStage) return null;
+            const controller = new AbortController();
+            this.run.cancel = () => controller.abort();
+            return controller.signal;
+        },
         async calculateAdvisedMagnetics() {
             this.currentAdviseToShow = 0;
-            this.adviserError = null;
-            this.currentSignRefusal = null;
+            this.run.adviserError = null;
+            this.run.currentSignRefusal = null;
 
+            const signal = this.searchSignal();
+            const searchedFor = JSON.stringify(this.masStore.mas.inputs.designRequirements);
             // Timeout to give time to gif to load
             setTimeout(async () => {
                 try {
@@ -142,7 +164,8 @@ export default {
                             this.masStore.mas.inputs,
                             this.$settingsStore.magneticAdviserSettings.weights,
                             this.$settingsStore.magneticAdviserSettings.maximumNumberResults,
-                            coreAdviseMode
+                            coreAdviseMode,
+                            signal
                         );
 
                         const data = aux["data"];
@@ -153,9 +176,9 @@ export default {
                         // dropped count stays visible in the UI so an empty/short list explains
                         // itself instead of silently shrinking.
                         const buildable = data.filter((datum) => masIsBuildable(datum.mas));
-                        this.droppedInvalidAdvises = data.length - buildable.length;
-                        if (this.droppedInvalidAdvises > 0) {
-                            console.warn(`Magnetic adviser: hiding ${this.droppedInvalidAdvises} design(s) that failed MKF coil validity filters:`,
+                        this.run.droppedInvalidAdvises = data.length - buildable.length;
+                        if (this.run.droppedInvalidAdvises > 0) {
+                            console.warn(`Magnetic adviser: hiding ${this.run.droppedInvalidAdvises} design(s) that failed MKF coil validity filters:`,
                                          data.filter((datum) => !masIsBuildable(datum.mas))
                                              .map((datum) => datum.mas?.magnetic?.manufacturerInfo?.reference));
                         }
@@ -172,8 +195,13 @@ export default {
                             this.$emit("canContinue", false, ["The adviser found no design that meets the requirements. Relax the requirements or the filters and advise again."]);
                         }
 
-                        this.loading = false;
-                        this.dataUptoDate = true;
+                        this.run.loading = false;
+                        this.run.dataUptoDate = true;
+                        if (this.asStage) {
+                            this.run.lastSeconds = Math.round((Date.now() - this.run.startedAt) / 1000);
+                            // The requirements changed on another page meanwhile: the table says these are for the ones before.
+                            this.run.dataUptoDate = JSON.stringify(this.masStore.mas.inputs.designRequirements) === searchedFor;
+                        }
 
                         // Kirchhoff 'advise' handoff: this tab exists only to run the adviser —
                         // post the whole list back (each with its NGSPICE subcircuit attached) and
@@ -189,35 +217,39 @@ export default {
                     }
                     else {
                         console.error("No operating points found")
-                        this.adviserError = "The adviser needs at least one operating point \u2014 add one in the operating points step.";
-                        this.$emit("canContinue", false, [this.adviserError]);
-                        this.loading = false;
+                        this.run.adviserError = "The adviser needs at least one operating point \u2014 add one in the operating points step.";
+                        this.$emit("canContinue", false, [this.run.adviserError]);
+                        this.run.loading = false;
                     }
                 } catch (error) {
+                    if (error instanceof MkfCallAbortedError && error.kind === 'cancelled') {
+                        this.run.loading = false;
+                        return;
+                    }
                     console.error("Error calculating advising magnetics");
                     console.error(error);
-                    this.currentSignRefusal = currentSignRefusalOf(error);
-                    if (this.currentSignRefusal != null) {
+                    this.run.currentSignRefusal = currentSignRefusalOf(error);
+                    if (this.run.currentSignRefusal != null) {
                         this.$emit("canContinue", false, ['At least one current has the wrong sign. Invert it on this page, or correct it in the operating points step.']);
                     }
                     else {
-                        this.adviserError = engineAbortMessage(error, 'The adviser')
+                        this.run.adviserError = engineAbortMessage(error, 'The adviser')
                             ?? `The adviser failed: ${error?.message ?? String(error)}`;
-                        this.$emit("canContinue", false, [this.adviserError]);
+                        this.$emit("canContinue", false, [this.run.adviserError]);
                     }
-                    this.loading = false;
+                    this.run.loading = false;
                 }
             }, 10);
         },
         changedInputValue(key, value) {
-            this.dataUptoDate = false;
+            this.run.dataUptoDate = false;
             this.$settingsStore.magneticAdviserSettings.weights[key] = value / 100;
         },
         maximumNumberResultsChangedInputValue(value) {
-            this.dataUptoDate = false;
+            this.run.dataUptoDate = false;
         },
         changedSliderValue(newkey, newValue) {
-            this.dataUptoDate = false;
+            this.run.dataUptoDate = false;
             const remainingValue = 100 - newValue;
             var valueInOthers = 0;
             for (let [key, value] of Object.entries(this.$settingsStore.magneticAdviserSettings.weights)) {
@@ -256,7 +288,12 @@ export default {
             }
         },
         calculateAdvises(event) {
-            this.loading = true;
+            this.run.loading = true;
+            if (this.asStage) {
+                this.run.startedAt = Date.now();
+                this.now = this.run.startedAt;
+                this.run.cancel = null;
+            }
             setTimeout(() => {this.calculateAdvisedMagnetics();}, 200);
         },
         loadAndGoToBuilder() {
@@ -325,7 +362,7 @@ export default {
                 <span>{{ key === 'Dimensions' ? 'Size' : titledFilters[key] }}<b>{{ removeTrailingZeroes(value) }} %</b></span>
                 <Slider
                     v-model="$settingsStore.magneticAdviserSettings.weights[key]"
-                    :disabled="loading"
+                    :disabled="run.loading"
                     class="slider-primary"
                     :height="6"
                     :min="10"
@@ -340,7 +377,7 @@ export default {
                 <span>Candidates to show<b>{{ $settingsStore.magneticAdviserSettings.maximumNumberResults }}</b></span>
                 <Slider
                     v-model="$settingsStore.magneticAdviserSettings.maximumNumberResults"
-                    :disabled="loading"
+                    :disabled="run.loading"
                     class="slider-primary"
                     :height="6"
                     :min="2"
@@ -350,24 +387,36 @@ export default {
                     :aria="{ 'aria-label': 'Candidates to show' }"
                 />
             </label>
-            <button type="button" class="explore-button explore-button-main" :disabled="loading" :data-cy="dataTestLabel + '-calculate-mas-advises-button'" @click="calculateAdvises">Find candidates</button>
+            <button type="button" class="explore-button explore-button-main" :disabled="run.loading" :data-cy="dataTestLabel + '-calculate-mas-advises-button'" @click="calculateAdvises">Find candidates</button>
         </aside>
         <section class="adviser-stage-results">
-            <p v-if="loading" class="adviser-stage-note" role="status" data-cy="magneticAdviser-loading"><i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>Looking for candidates. This can take some minutes.</p>
+            <p v-if="run.loading" class="adviser-stage-note" role="status" data-cy="magneticAdviser-loading"><i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>Looking for candidates: {{ waited }}. {{ run.lastSeconds == null ? 'This can take some minutes' : `The last search took ${secondsText(run.lastSeconds)}` }}; you can go on in Build meanwhile.
+                <button type="button" class="explore-button ml-2" :disabled="run.cancel == null" :data-cy="dataTestLabel + '-cancel-button'" @click="run.cancel()">Cancel</button>
+            </p>
             <template v-else>
-                <p v-if="adviserError" class="adviser-stage-note adviser-stage-error" role="alert" :data-cy="dataTestLabel + '-adviser-error'">{{ adviserError }}</p>
-                <p v-if="droppedInvalidAdvises > 0" class="adviser-stage-note" :data-cy="dataTestLabel + '-dropped-invalid-advises'">{{ droppedInvalidAdvises }} more could not be wound as designed, so {{ droppedInvalidAdvises > 1 ? 'they are' : 'it is' }} not shown.</p>
+                <p v-if="run.adviserError" class="adviser-stage-note adviser-stage-error" role="alert" :data-cy="dataTestLabel + '-adviser-error'">{{ run.adviserError }}</p>
+                <p v-if="run.droppedInvalidAdvises > 0" class="adviser-stage-note" :data-cy="dataTestLabel + '-dropped-invalid-advises'">{{ run.droppedInvalidAdvises }} more could not be wound as designed, so {{ run.droppedInvalidAdvises > 1 ? 'they are' : 'it is' }} not shown.</p>
+                <CurrentSignOffer
+                    v-if="run.currentSignRefusal != null"
+                    :dataTestLabel="dataTestLabel"
+                    :refusal="run.currentSignRefusal"
+                    :calculation="CurrentSignCalculation.inputsAdviser"
+                    :masStore="masStore"
+                    :taskQueueStore="taskQueueStore"
+                    @inverted="calculateAdvises"
+                    @outdated="run.currentSignRefusal = null"
+                />
                 <CandidatesTable
                     v-if="!adviseCacheStore.noMasAdvises()"
                     :advises="adviseCacheStore.currentMasAdvises"
-                    :current="dataUptoDate"
+                    :current="run.dataUptoDate"
                     :kirchhoffActive="kirchhoffActive"
                     :dataTestLabel="dataTestLabel"
                     @open="openCandidate"
                     @details="showDetails"
                     @sendToKirchhoff="sendAdviseToKirchhoff"
                 />
-                <p v-else-if="!adviserError" class="adviser-stage-note" :data-cy="dataTestLabel + '-no-candidates'">{{ dataUptoDate ? 'The adviser found no design that meets the requirements. Relax the requirements in Specify, or the adviser settings, and find candidates again.' : 'No candidates yet. Set what matters most, then Find candidates.' }}</p>
+                <p v-else-if="!run.adviserError && run.currentSignRefusal == null" class="adviser-stage-note" :data-cy="dataTestLabel + '-no-candidates'">{{ run.dataUptoDate ? 'The adviser found no design that meets the requirements. Relax the requirements in Specify, or the adviser settings, and find candidates again.' : 'No candidates yet. Set what matters most, then Find candidates.' }}</p>
             </template>
         </section>
     </div>
@@ -390,7 +439,7 @@ export default {
                             </div>
                             <Slider
                                 v-model="$settingsStore.magneticAdviserSettings.weights[key]"
-                                :disabled="loading"
+                                :disabled="run.loading"
                                 class="slider-primary"
                                 :height="6"
                                 :min="10"
@@ -412,7 +461,7 @@ export default {
                             </div>
                             <Slider
                                 v-model="$settingsStore.magneticAdviserSettings.maximumNumberResults"
-                                :disabled="loading"
+                                :disabled="run.loading"
                                 class="slider-primary"
                                 :height="6"
                                 :min="2"
@@ -424,7 +473,7 @@ export default {
                     </div>
                     <div class="optim-footer">
                         <button
-                            :disabled="loading"
+                            :disabled="run.loading"
                             :data-cy="dataTestLabel + '-calculate-mas-advises-button'"
                             class="optim-btn optim-btn-primary"
                             @click="calculateAdvises"
@@ -433,7 +482,7 @@ export default {
                             <span>Get Advised Magnetics</span>
                         </button>
                         <button
-                            :disabled="loading || !dataUptoDate || adviseCacheStore.currentMasAdvises == null || adviseCacheStore.currentMasAdvises.length == 0"
+                            :disabled="run.loading || !run.dataUptoDate || adviseCacheStore.currentMasAdvises == null || adviseCacheStore.currentMasAdvises.length == 0"
                             :data-cy="dataTestLabel + '-load-and-go-to-builder-button'"
                             class="optim-btn optim-btn-success"
                             @click="loadAndGoToBuilder"
@@ -443,7 +492,7 @@ export default {
                         </button>
                         <button
                             v-if="kirchhoffActive"
-                            :disabled="loading || adviseCacheStore.currentMasAdvises == null || adviseCacheStore.currentMasAdvises.length == 0"
+                            :disabled="run.loading || adviseCacheStore.currentMasAdvises == null || adviseCacheStore.currentMasAdvises.length == 0"
                             :data-cy="dataTestLabel + '-send-to-kirchhoff-button'"
                             class="optim-btn optim-btn-success"
                             @click="sendToKirchhoff"
@@ -452,7 +501,7 @@ export default {
                             <span>Send to Kirchhoff</span>
                         </button>
                         <button
-                            :disabled="loading"
+                            :disabled="run.loading"
                             :data-cy="dataTestLabel + '-go-back-to-builder-button'"
                             class="optim-btn optim-btn-outline-danger"
                             @click="goBackToBuilder"
@@ -467,7 +516,7 @@ export default {
             <!-- Main Content Area -->
             <main class="col-12 lg:col-9">
                 <!-- Loading State -->
-                <div v-if="loading" data-cy="magneticAdviser-loading" class="d-flex flex-column align-items-center justify-content-center" style="min-height: 400px;">
+                <div v-if="run.loading" data-cy="magneticAdviser-loading" class="d-flex flex-column align-items-center justify-content-center" style="min-height: 400px;">
                     <img :src="loadingGif" alt="Calculating..." class="rounded mb-3" style="width: 200px;" />
                     <p class="text-white-50">Analyzing magnetic designs...</p>
                 </div>
@@ -476,27 +525,27 @@ export default {
                 <div v-else class="row g-3" style="max-height: calc(100vh - 220px); overflow-y: auto;">
                     <!-- ABT #260: unbuildable (failed-validity-filter) designs are excluded from the
                          pick list; say so instead of letting the list silently shrink. -->
-                    <div v-if="droppedInvalidAdvises > 0" class="col-12">
+                    <div v-if="run.droppedInvalidAdvises > 0" class="col-12">
                         <div class="dropped-invalid-note" :data-cy="dataTestLabel + '-dropped-invalid-advises'">
                             <i class="pi pi-exclamation-triangle"></i>
-                            <span>{{ droppedInvalidAdvises }} advised design{{ droppedInvalidAdvises > 1 ? 's' : '' }} failed the coil validity filters (not buildable) and {{ droppedInvalidAdvises > 1 ? 'are' : 'is' }} not shown.</span>
+                            <span>{{ run.droppedInvalidAdvises }} advised design{{ run.droppedInvalidAdvises > 1 ? 's' : '' }} failed the coil validity filters (not buildable) and {{ run.droppedInvalidAdvises > 1 ? 'are' : 'is' }} not shown.</span>
                         </div>
                     </div>
-                    <div v-if="currentSignRefusal != null" class="col-12">
+                    <div v-if="run.currentSignRefusal != null" class="col-12">
                         <CurrentSignOffer
                             :dataTestLabel="dataTestLabel"
-                            :refusal="currentSignRefusal"
+                            :refusal="run.currentSignRefusal"
                             :calculation="CurrentSignCalculation.inputsAdviser"
                             :masStore="masStore"
                             :taskQueueStore="taskQueueStore"
                             @inverted="calculateAdvises"
-                            @outdated="currentSignRefusal = null"
+                            @outdated="run.currentSignRefusal = null"
                         />
                     </div>
-                    <div v-if="adviserError" class="col-12">
+                    <div v-if="run.adviserError" class="col-12">
                         <div class="adviser-error-note" role="alert" :data-cy="dataTestLabel + '-adviser-error'">
                             <i class="pi pi-times-circle"></i>
-                            <span>{{ adviserError }}</span>
+                            <span>{{ run.adviserError }}</span>
                         </div>
                     </div>
                     <TransitionGroup name="card-fade">
@@ -504,7 +553,7 @@ export default {
                             v-for="(advise, adviseIndex) in adviseCacheStore.currentMasAdvises"
                             :key="advise.mas.magnetic.manufacturerInfo.reference + '-' + adviseIndex"
                             class="col-12 md:col-6 xl:col-4"
-                            :class="{ 'opacity-25': !dataUptoDate }"
+                            :class="{ 'opacity-25': !run.dataUptoDate }"
                         >
                             <Advise
                                 v-if="Object.values(titledFilters).length > 0 && currentAdviseToShow >= adviseIndex"
@@ -524,7 +573,7 @@ export default {
                     </TransitionGroup>
 
                     <!-- Empty State -->
-                    <div v-if="!adviserError && currentSignRefusal == null && (!adviseCacheStore.currentMasAdvises || adviseCacheStore.currentMasAdvises.length === 0)" class="col-12">
+                    <div v-if="!run.adviserError && run.currentSignRefusal == null && (!adviseCacheStore.currentMasAdvises || adviseCacheStore.currentMasAdvises.length === 0)" class="col-12">
                         <div class="d-flex flex-column align-items-center justify-content-center text-center py-5">
                             <div style="font-size: 4rem; opacity: 0.5;">🧲</div>
                             <h4 class="text-white-50 mt-3">No Results Yet</h4>

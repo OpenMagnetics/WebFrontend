@@ -2,7 +2,7 @@ import { recordAdviserRun } from 'WebSharedComponents/assets/js/telemetry.js'
 // Used at call time only (kirchhoffHandoff imports this store), so the import cycle is harmless.
 import { masIsBuildable } from '/src/composables/kirchhoffHandoff'
 import { defineStore } from 'pinia'
-import { waitForMkf, isWorkerMode, updateEngineSettings, queueEngineSettingsTask } from 'WebSharedComponents/assets/js/mkfRuntime'
+import { waitForMkf, startSearchEngine, isWorkerMode, updateEngineSettings, queueEngineSettingsTask } from 'WebSharedComponents/assets/js/mkfRuntime'
 // Converter design + ngspice simulation moved from webMKF (magnetics-only now) to webKirchhoff.
 // In the converter wizard methods below, the `mkf` local is the webKirchhoff proxy (waitForKirchhoff),
 // NOT the magnetics module. Its proxy accepts the legacy per-topology function names
@@ -17,6 +17,8 @@ import { assertValidMas } from 'WebSharedComponents/assets/js/masValidator.js'
 import { DETAILS_SEPARATOR } from 'WebSharedComponents/assets/js/noticeText.js'
 import { withoutNulls } from 'WebSharedComponents/assets/js/utils'
 import { unitSystem } from 'WebSharedComponents/assets/js/units.js'
+import { loadPartsIntoEngine } from '/src/assets/js/engineParts.js'
+import { useEngineDiagnosticsStore } from '/src/stores/engineDiagnostics'
 import { useInventoryStore, ENGINE_HAS_CONTEXT_ADVISERS } from '../stores/inventory'
 import { requireAdviserExcitations, requireCoreAdviseMode } from 'WebSharedComponents/assets/js/adviserInputs.js'
 
@@ -43,6 +45,14 @@ const SENTRY_CALLS = {
     exportMagneticAsSymbol: 'the schematic symbol was not exported',
     simulateFlybackWithMagnetic: 'the flyback simulation was not run',
 };
+
+/** The wire standard of the user's unit system, on the engine settings the wire advise reads. */
+function setPreferredWireStandard(settings) {
+    if (!('preferredWireStandard' in settings)) {
+        throw new Error('Engine settings do not expose preferredWireStandard: libMKF is older than the wire-standard preference');
+    }
+    settings.preferredWireStandard = unitSystem() === 'imperial' ? 'NEMA MW 1000 C' : 'IEC 60317';
+}
 
 function masSentry(where, kind, obj) {
     // Sentry-local cleaner. Recursively strips keys whose value is `null`,
@@ -304,13 +314,27 @@ export const useTaskQueueStore = defineStore('taskQueue', {
          * writer can put the other standard back in between (ABT #1660).
          */
         withPreferredWireStandard(mkf, engineCall) {
-            const wanted = unitSystem() === 'imperial' ? 'NEMA MW 1000 C' : 'IEC 60317';
-            return updateEngineSettings(mkf, (settings) => {
-                if (!('preferredWireStandard' in settings)) {
-                    throw new Error('Engine settings do not expose preferredWireStandard: libMKF is older than the wire-standard preference');
-                }
-                settings.preferredWireStandard = wanted;
-            }, engineCall);
+            return updateEngineSettings(mkf, setPreferredWireStandard, engineCall);
+        },
+
+        /** Run `search` on an engine of its own, loaded as the app's is, and end that engine. */
+        async onSearchEngine(search, signal) {
+            const diagnostics = useEngineDiagnosticsStore();
+            const engine = await startSearchEngine(async (own) => {
+                await loadPartsIntoEngine(own);
+                const settings = JSON.parse(await own.get_settings());
+                setPreferredWireStandard(settings);
+                await own.set_settings(JSON.stringify(settings));
+            }, signal);
+            try {
+                const collecting = await diagnostics.armSearchEngine(engine.mkf);
+                const result = await search(engine.mkf);
+                if (collecting) await diagnostics.drain(engine.mkf);
+                return result;
+            }
+            finally {
+                engine.close();
+            }
         },
 
         async setSettings(settings) {
@@ -394,15 +418,19 @@ export const useTaskQueueStore = defineStore('taskQueue', {
         },
 
         // Every run is recorded with its number of results, or its failure (ABT #3504).
-        async calculateAdvisedMagnetics(inputs, weights, count, mode) {
+        /**
+         * `signal` given: the search runs on an engine of its own, so the app's engine keeps answering meanwhile,
+         * and aborting the signal cancels it (it then throws an error whose kind is 'cancelled').
+         */
+        async calculateAdvisedMagnetics(inputs, weights, count, mode, signal = null) {
             // Counted as the user sees them: designs that failed MKF's validity filters are not offered (ABT #260).
-            return recordAdviserRun({ source: 'magnetic_adviser', run: () => this.calculateAdvisedMagneticsInEngine(inputs, weights, count, mode),
+            return recordAdviserRun({ source: 'magnetic_adviser', run: () => this.calculateAdvisedMagneticsInEngine(inputs, weights, count, mode, signal),
                                       countOf: (result) => result.data.filter((datum) => masIsBuildable(datum.mas)).length });
         },
 
-        async calculateAdvisedMagneticsInEngine(inputs, weights, count, mode) {
+        async calculateAdvisedMagneticsInEngine(inputs, weights, count, mode, signal = null) {
             const mkf = await waitForMkf();
-            await mkf.ready;
+            if (signal == null) await mkf.ready;
 
             // Deep-clone so nothing below mutates the caller's MAS store
             inputs = JSON.parse(JSON.stringify(inputs));
@@ -437,19 +465,22 @@ export const useTaskQueueStore = defineStore('taskQueue', {
             masSentry('calculateAdvisedMagnetics', 'Inputs', inputs);
             // Inventory scoping — see calculateAdvisedCores.
             const inventoryStore = useInventoryStore();
-            let result;
-            if (inventoryStore.scope === 'only') {
+            const onlyInventory = inventoryStore.scope === 'only';
+            if (onlyInventory) {
                 if (!ENGINE_HAS_CONTEXT_ADVISERS) {
                     throw new Error("Inventory-only advising needs the next engine update (gate in inventory.js)");
                 }
                 if (!inventoryStore.engineContextLoaded) {
                     throw new Error("Adviser scope is 'only my inventory' but your inventory could not be loaded into the engine — sign in again or reload the page (see console for the original error).");
                 }
-                result = await this.withPreferredWireStandard(mkf, () => mkf.calculate_advised_magnetics_with_context(
-                    JSON.stringify(inputs), JSON.stringify(transformedWeights), count, modeString, '{}', true));
-            } else {
-                result = await this.withPreferredWireStandard(mkf, () => mkf.calculate_advised_magnetics(JSON.stringify(inputs), JSON.stringify(transformedWeights), count, modeString));
             }
+            const search = (engine) => onlyInventory
+                ? engine.calculate_advised_magnetics_with_context(
+                    JSON.stringify(inputs), JSON.stringify(transformedWeights), count, modeString, '{}', true)
+                : engine.calculate_advised_magnetics(JSON.stringify(inputs), JSON.stringify(transformedWeights), count, modeString);
+            const result = signal == null
+                ? await this.withPreferredWireStandard(mkf, () => search(mkf))
+                : await this.onSearchEngine(search, signal);
             if (result.startsWith('Exception')) {
                 setTimeout(() => { this.advisedMagneticsCalculated(false, result); }, this.task_standard_response_delay);
                 throw new Error(result);

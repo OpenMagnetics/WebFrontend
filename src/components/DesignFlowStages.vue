@@ -1,4 +1,6 @@
 <script>
+import { useCandidateSearchStore } from '../stores/candidateSearch'
+
 /**
  * The design flow's stage bar (design-flow redesign): Specify, Explore, Build, Verify, Release, with the open
  * design's name. Each stage opens its own page. Shared by every page of the flow.
@@ -25,7 +27,7 @@ export default {
         designName: { type: String, default: '' },
     },
     data() {
-        return { STAGES };
+        return { STAGES, Stage, candidateSearch: useCandidateSearchStore() };
     },
     methods: {
         async open(stage) {
@@ -49,7 +51,7 @@ export default {
             :title="stage.title"
             :data-cy="'DesignFlow-stage-' + stage.key"
             @click="open(stage)"
-        ><span class="flow-stage-n">{{ index + 1 }}</span>{{ stage.label }}</button>
+        ><span class="flow-stage-n">{{ index + 1 }}</span>{{ stage.label }}<i v-if="stage.key === Stage.Explore && candidateSearch.loading" class="pi pi-spin pi-spinner" role="img" aria-label="Looking for candidates" title="Looking for candidates" data-cy="DesignFlow-searching"></i></button>
         <span class="flow-design" data-cy="DesignFlow-design-name">{{ designName }}</span>
         <slot />
     </nav>

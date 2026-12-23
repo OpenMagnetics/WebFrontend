@@ -222,6 +222,16 @@ export const useEngineDiagnosticsStore = defineStore('engineDiagnostics', {
         },
 
         // Has the engine collect at `level` without draining it on a timer.
+        // The candidate search's own engine: collect as the app's does, without a timer. The caller drains it.
+        async armSearchEngine(mkf) {
+            const settingsStore = useSettingsStore();
+            if (settingsStore.engineLogSettings.showEngineLog || settingsStore.magneticBuilderSettings.allowMaterialDataExtrapolation) {
+                parseEngineReply('set_log_collection', await mkf.set_log_collection(settingsStore.engineLogSettings.level));
+                return true;
+            }
+            return false;
+        },
+
         async armCollector(level, mkf = null) {
             if (!ENGINE_LOG_LEVELS.includes(level)) {
                 throw new Error(`Unknown engine log level '${level}'`);
@@ -261,8 +271,9 @@ export const useEngineDiagnosticsStore = defineStore('engineDiagnostics', {
             }, DRAIN_INTERVAL_MS);
         },
 
-        async drain() {
-            const engine = await waitForMkf();
+        // `mkf`: another engine than the app's, whose records are to be kept too (the candidate search's own).
+        async drain(mkf = null) {
+            const engine = mkf ?? await waitForMkf();
             const reply = parseEngineReply('drain_log_collection', await engine.drain_log_collection());
             const drained = JSON.parse(reply);
             if (!Array.isArray(drained)) {
