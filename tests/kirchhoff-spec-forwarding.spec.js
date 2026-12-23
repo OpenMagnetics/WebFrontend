@@ -109,6 +109,26 @@ test.describe('Kirchhoff spec forwarding', () => {
     expect(() => buildKhConverterSpec('acf', { ...USER_ACF_PARAMS, diodeVoltageDrop: 'abc' }))
       .toThrow(/diodeVoltageDrop for acf must be a number/);
   });
+  // Flyback conduction mode (ABT #3881) and its minimum frequency (ABT #3882): KH design_flyback reads config.mode
+  // and config.minimumSwitchingFrequency.
+  for (const [conductionMode, mode] of Object.entries({
+    continuousConductionMode: 'ccm', discontinuousConductionMode: 'dcm', boundaryConductionMode: 'bcm', quasiResonantMode: 'qrm',
+  })) {
+    test(`flyback: ${conductionMode} reaches config.mode as ${mode}`, () => {
+      expect(buildKhConverterSpec('flyback', { ...BASE_DC, conductionMode }).config).toEqual({ mode });
+    });
+  }
+
+  test('flyback: the minimum switching frequency reaches config; an unknown mode or a non-number throws', () => {
+    const boundary = { ...BASE_DC, conductionMode: 'boundaryConductionMode' };
+    expect(buildKhConverterSpec('flyback', { ...boundary, minimumSwitchingFrequency: 70e3 }).config)
+      .toEqual({ mode: 'bcm', minimumSwitchingFrequency: 70e3 });
+    expect(() => buildKhConverterSpec('flyback', { ...boundary, minimumSwitchingFrequency: '70k' }))
+      .toThrow(/minimumSwitchingFrequency for flyback must be a number/);
+    expect(() => buildKhConverterSpec('flyback', { ...BASE_DC, conductionMode: 'bcm' }))
+      .toThrow(/unknown flyback conduction mode/);
+  });
+
   // PFC conduction mode / wide-bandgap switch (2026-10-28): KH design_pfc reads config.mode and
   // config.wideBandgapSwitch; the wizard's choice never reached them, so KH sized every PFC in CCM.
   const PFC_BASE = { inputVoltage: { minimum: 85, maximum: 265 }, outputVoltage: 400, outputPower: 300,

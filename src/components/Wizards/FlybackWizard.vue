@@ -14,7 +14,7 @@ import { defaultFlybackWizardInputs, defaultDesignRequirements, minimumMaximumSc
 import ConverterWizardBase from './ConverterWizardBase.vue'
 import KhDiagnosticsPanel from './KhDiagnosticsPanel.vue'
 import CompactVoltageInput from './CompactVoltageInput.vue'
-import { khDesiredDutyCycle, dutyCycleWithoutInputVoltageMessage } from 'WebSharedComponents/assets/js/kirchhoffRuntime'
+import { khDesiredDutyCycle, dutyCycleWithoutInputVoltageMessage, isVariableFrequencyFlybackMode } from 'WebSharedComponents/assets/js/kirchhoffRuntime'
 import { tooltipsConverterWizards, dropdownLabelsConverterWizards } from 'WebSharedComponents/assets/js/texts'
 </script>
 
@@ -39,6 +39,7 @@ export default {
         const designLevelOptions = ['Help me with the design', 'I know the design I want'];
         const mosfetOptions = ['Its maximum duty cycle', 'Its maximum drain-source voltage'];
         const insulationTypes = ['no', 'basic', 'reinforced'];
+        const conductionModeOptions = Object.keys(dropdownLabelsConverterWizards.flybackMode);
         const errorMessage = "";
         const localData = deepCopy(defaultFlybackWizardInputs);
         localData["mosfetInputType"] = mosfetOptions[0];
@@ -49,6 +50,7 @@ export default {
             designLevelOptions,
             mosfetOptions,
             insulationTypes,
+            conductionModeOptions,
             localData,
             errorMessage,
             simulatingWaveforms: false,
@@ -69,6 +71,20 @@ export default {
             numberOfSteadyStatePeriods: 50}
     },
     computed: {
+        // Boundary and quasi-resonant: the converter sets its own on-time and frequency.
+        variableFrequency() { return isVariableFrequencyFlybackMode(this.localData.conductionMode); },
+        frequencySetByInductance() {
+            return this.variableFrequency && this.localData.designLevel == 'I know the design I want';
+        },
+        // The lowest frequency of the last run over its input voltages; null before a run and in the other modes.
+        lowestSolvedFrequency() {
+            const points = this.flybackDiagnostics?.inputVoltagePoints;
+            if (!this.variableFrequency || !points?.length) return null;
+            return Math.min(...points.map(({ name, diagnostics }) => {
+                if (!(diagnostics?.switchingFrequency > 0)) throw new Error(`Flyback: the engine returned no switching frequency for ${name}`);
+                return diagnostics.switchingFrequency;
+            }));
+        },
     },
     watch: {
         waveformViewMode() {
@@ -97,11 +113,17 @@ export default {
       aux['switchingFrequency'] = this.localData.switchingFrequency;
       aux['diodeVoltageDrop'] = this.localData.diodeVoltageDrop;
       aux['efficiency'] = this.localData.efficiency;
+      aux['conductionMode'] = this.localData.conductionMode;
+      if (this.variableFrequency && this.localData.minimumSwitchingFrequency != null) {
+        aux['minimumSwitchingFrequency'] = this.localData.minimumSwitchingFrequency;
+      }
       if (this.localData.designLevel == 'I know the design I want') {
         aux['desiredInductance'] = this.localData.inductance;
         // Each typed duty belongs to the input voltage of its row (Nom. / Min. / Max.); a duty
         // whose input voltage is empty throws the message the wizard shows (ABT #2160).
-        const desiredDutyCycle = khDesiredDutyCycle(this.localData.inputVoltage, this.localData.dutyCycle);
+        // Boundary and quasi-resonant have no duty to choose, and no Duty Cycle rows.
+        const desiredDutyCycle = this.variableFrequency ? null
+          : khDesiredDutyCycle(this.localData.inputVoltage, this.localData.dutyCycle);
         if (desiredDutyCycle) aux['desiredDutyCycle'] = desiredDutyCycle;
         aux['desiredDeadTime'] = [this.localData.deadTime];
         aux['desiredTurnsRatios'] = this.localData.outputsParameters.map(e => e.turnsRatio);
@@ -175,7 +197,7 @@ export default {
         updateErrorMessage() {
             this.errorMessage = "";
             // A duty typed for an input voltage the user did not enter belongs to no operating point.
-            if (this.localData.designLevel == 'I know the design I want') {
+            if (this.localData.designLevel == 'I know the design I want' && !this.variableFrequency) {
                 const dutyMessage = dutyCycleWithoutInputVoltageMessage(this.localData.inputVoltage, this.localData.dutyCycle);
                 if (dutyMessage) { this.errorMessage = dutyMessage; return; }
             }
@@ -344,6 +366,31 @@ export default {
     </template>
 
     <template #design-or-switch-parameters>
+          <ElementFromList :name="'conductionMode'" :tooltip="tooltipsConverterWizards['flybackConductionMode']" :replaceTitle="'Conduction mode'"
+            :dataTestLabel="dataTestLabel + '-ConductionMode'"
+            :options="conductionModeOptions" :optionLabels="dropdownLabelsConverterWizards.flybackMode"
+            :titleSameRow="true" v-model="localData"
+            :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
+            :valueFontSize="$styleStore.wizard.inputFontSize"
+            :labelFontSize="$styleStore.wizard.inputLabelFontSize"
+            :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
+            :textColor="$styleStore.wizard.inputTextColor"
+            @update="updateErrorMessage"
+          />
+          <Dimension v-if="variableFrequency"
+            :name="'minimumSwitchingFrequency'" :tooltip="tooltipsConverterWizards['flybackMinimumSwitchingFrequency']" :replaceTitle="'Minimum switching frequency'" unit="Hz"
+            :optional="true"
+            :dataTestLabel="dataTestLabel + '-MinimumSwitchingFrequency'"
+            :min="minimumMaximumScalePerParameter['frequency']['min']"
+            :max="minimumMaximumScalePerParameter['frequency']['max']"
+            v-model="localData"
+            :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
+            :valueFontSize="$styleStore.wizard.inputFontSize"
+            :labelFontSize="$styleStore.wizard.inputLabelFontSize"
+            :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
+            :textColor="$styleStore.wizard.inputTextColor"
+            @update="updateErrorMessage"
+          />
         <div v-if="localData.designLevel == 'I know the design I want'">
           <Dimension :name="'inductance'" :tooltip="tooltipsConverterWizards['inductance']" :replaceTitle="'Inductance'" unit="H"
             :dataTestLabel="dataTestLabel + '-Inductance'"
@@ -359,7 +406,7 @@ export default {
           />
           <!-- Duty Cycle rows are the duty AT each input voltage row (optional; the duty falls as the
                voltage rises), not a tolerance band: no ordering between them, and all may be empty. -->
-          <DimensionWithTolerance :name="'dutyCycle'" :tooltip="tooltipsConverterWizards['dutyCycle']" :replaceTitle="'Duty Cycle'" :unit="null"
+          <DimensionWithTolerance v-if="!variableFrequency" :name="'dutyCycle'" :tooltip="tooltipsConverterWizards['dutyCycle']" :replaceTitle="'Duty Cycle'" :unit="null"
             :allowAllNull="true"
             :dataTestLabel="dataTestLabel + '-DutyCycle'"
             :min="0.01" :max="0.99"
@@ -428,7 +475,9 @@ export default {
     </template>
 
     <template #conditions>
-      <Dimension :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards['switchingFrequency']" :replaceTitle="'Switching frequency'" unit="Hz"
+      <!-- With a typed inductance the boundary and quasi-resonant modes leave no frequency to choose: it is a result. -->
+      <Dimension v-if="!frequencySetByInductance"
+        :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards[variableFrequency ? 'flybackVariableSwitchingFrequency' : 'switchingFrequency']" :replaceTitle="'Switching frequency'" unit="Hz"
         :dataTestLabel="dataTestLabel + '-SwitchingFrequency'"
         :min="minimumMaximumScalePerParameter['frequency']['min']"
         :max="minimumMaximumScalePerParameter['frequency']['max']"
@@ -439,6 +488,16 @@ export default {
         :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
+      />
+      <DimensionReadOnly v-if="lowestSolvedFrequency != null"
+        :name="'lowestSolvedFrequency'" :tooltip="tooltipsConverterWizards['flybackLowestSolvedFrequency']" :replaceTitle="'Lowest frequency (solved)'" unit="Hz"
+        :dataTestLabel="dataTestLabel + '-LowestSolvedFrequency'"
+        :value="lowestSolvedFrequency" :numberDecimals="2"
+        :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
+        :valueFontSize="$styleStore.wizard.inputFontSize"
+        :labelFontSize="$styleStore.wizard.inputLabelFontSize"
+        :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'"
+        :textColor="$styleStore.wizard.inputTextColor"
       />
       <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Ambient temperature'" unit=" C"
         :dataTestLabel="dataTestLabel + '-AmbientTemperature'"
