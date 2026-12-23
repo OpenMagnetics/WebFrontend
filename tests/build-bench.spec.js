@@ -765,7 +765,8 @@ test.describe('Build bench', () => {
             return wait;
         })()`);
         const input = page.locator('[data-cy$="-SectionsInterleaving-text-input"]:visible').first();
-        await input.fill('1212');
+        // Not the order the engine designs this flyback in (1212 since MKF 516b015d): typing that changes nothing.
+        await input.fill('2121');
         await input.blur();
         await expect.poll(() => page.evaluate(`${store('pendingWinds')}.isPending('mas')`)).toBe(true);
         expect(await coilSections(page), 'the change is not wound yet').toEqual(before);
@@ -774,7 +775,7 @@ test.describe('Build bench', () => {
         await expect(page.locator(`[data-cy="${MB}-LayoutBench"]`)).toBeVisible({ timeout: 120000 });
         await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
         await windsDone(page);
-        expect((await coilSections(page)).filter((section) => typeof section === 'string')).toEqual([first, second, first, second]);
+        expect((await coilSections(page)).filter((section) => typeof section === 'string')).toEqual([second, first, second, first]);
     });
     test('BENCH-25: opening the bench keeps the insulation between the windings', async ({ page }) => {
         const before = await woundFlybackInBuilder(page);
