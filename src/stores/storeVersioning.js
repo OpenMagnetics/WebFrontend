@@ -22,7 +22,7 @@ export const STORE_VERSION_DATE = '2026-12-03-mkf-3e92addb-wlm-7e51594-mas-1a44c
 // It used to be STORE_VERSION_DATE itself, so every engine deploy also wiped every user's saved design and
 // wizard inputs on their next reload (three deploys on 2026-12-01..03 did that). STORE_VERSION_DATE now changes
 // only when a persisted store's shape changes.
-export const ENGINE_CACHE_VERSION = '2026-12-23-mkf-9fc78064-wlm-ef023af-mas-08eccff-mvbpp-9f21465-kh-99e03d0';
+export const ENGINE_CACHE_VERSION = '2026-12-23-mkf-516b015d-wlm-c41d7db-mas-8ea9d54-mvbpp-9f21465-kh-99e03d0';
 
 // Key used in localStorage to track when stores were last saved
 const STORE_VERSION_KEY = 'openMagnetics_storeVersionDate';
