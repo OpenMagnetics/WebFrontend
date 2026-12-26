@@ -13,8 +13,8 @@
  * BENCH-7: the kind of magnetic (P5) follows the core; choosing another kind names the parts after it and narrows the
  *          core editor's families to the kind's, keeps the core until one of the kind is chosen, and leaves the
  *          classic builder unfiltered.
- * BENCH-28: the bench offers UI, UT and PQI, which the classic builder still hides; rod, h, molded and drumSemishielded
- *           stay hidden on both (Alf, 2026-12-19).
+ * BENCH-28: the bench offers UI, UT, PQI, rod, h and molded, which the classic builder still hides; drumSemishielded
+ *           stays hidden on both (Alf, 2026-12-19 and 2026-12-26).
  * BENCH-8: one history (P6) of screens and changes: from another screen Undo returns to the bench, once more it
  *          reverts the last change, Redo puts it back; a kept screen is listed.
  * BENCH-9: focus aids (P7): a finished design opens with the structure folded and one line saying what is next; a
@@ -34,6 +34,11 @@
  *           opens it, and the failing part has no tick (ABT #3920).
  * BENCH-30: a coil the engine refuses to wind is a failing row and is said on the canvas, until it winds again (ABT #3920).
  * BENCH-31: a turns change made just as the bench opens is kept, not undone by the turns panel's own opening (ABT #4000).
+ * BENCH-32: rod, h and molded cores are given by their dimensions: what is missing is named, then the core is drawn with
+ *           its dimensions, wound and simulated (ABT #3679).
+ * BENCH-33: dimensions the engine refuses stay as typed, with its reason; the design keeps its core (ABT #3679).
+ * BENCH-34: a moulded core's post has its own powder or none; the body keeps its own (ABT #3679).
+ * BENCH-35: on an empty design a rod is completed with its dimensions and its material (ABT #3679).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -313,11 +318,11 @@ test.describe('Build bench', () => {
         await expect.poll(async () => (await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies')).length, { timeout: 60000 }).toBeGreaterThan(5);
     });
 
-    test('BENCH-28: the bench offers UI, UT and PQI, which the classic builder hides', async ({ page }) => {
+    test('BENCH-28: the bench offers UI, UT, PQI, rod, H and moulded, which the classic builder hides', async ({ page }) => {
         // Alf, 2026-12-19: UI, UT and PQI draw, wind and simulate on the bench and are offered there; the classic builder
-        // keeps hiding them (ABT #359). rod, h and molded (no catalogue shapes; their configurator comes first) and
-        // drumSemishielded (its shell) stay hidden on both, so the Moulded kind offers nothing yet.
-        const HIDDEN_IN_CLASSIC = ['MOLDED', 'ROD', 'DRUMSEMISHIELDED', 'UI', 'UT', 'PQI', 'H'];
+        // keeps hiding them (ABT #359). rod, h and molded, given by their dimensions, are offered on the bench too since
+        // ABT #3679 (Alf, 2026-12-26); drumSemishielded (its shell) stays hidden on both.
+        const HIDDEN_IN_CLASSIC = ['Moulded', 'Rod', 'MOLDED', 'ROD', 'DRUMSEMISHIELDED', 'UI', 'UT', 'PQI', 'H'];
         await buckDesignInBuilder(page);
         const hiddenListedInClassic = async () => {
             const families = await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies');
@@ -336,10 +341,9 @@ test.describe('Build bench', () => {
         await expect(page.locator(`[data-cy="${MB}-Bench-Kind-option-twoPieceSet"]`)).toBeEnabled({ timeout: 60000 });
         expect(await offered('twoPieceSet')).toEqual(expect.arrayContaining(['UI', 'UT', 'PQI']));
         const moulded = page.locator(`[data-cy="${MB}-Bench-Kind-option-moulded"]`);
-        await expect(moulded).toBeDisabled();
-        await expect(moulded).toContainText('No cores of this kind are offered in the builder yet.');
-        expect(await offered('drum')).not.toEqual(expect.arrayContaining(['ROD']));
-        expect(await offered('drum')).not.toEqual(expect.arrayContaining(['H']));
+        await expect(moulded).toBeEnabled();
+        expect(await offered('moulded')).toEqual(['Moulded']);
+        expect(await offered('drum')).toEqual(expect.arrayContaining(['Rod', 'H']));
         expect(await offered('drumAndRing')).not.toEqual(expect.arrayContaining(['DRUMSEMISHIELDED']));
 
         // Back in the classic builder the seven are hidden again.
@@ -347,6 +351,222 @@ test.describe('Build bench', () => {
         await switchDesignFlow(page);
         await expect(page).toHaveURL(/\/magnetic_tool$/);
         await expect.poll(hiddenListedInClassic, { timeout: 60000 }).toEqual([]);
+    });
+
+    // ABT #3679: rod, h and molded have no catalogue shapes; on the bench their core is given by its dimensions.
+    const CONFIGURED = {
+        rod: {
+            kind: 'drum', family: 'Rod', mm: { A: 8, B: 25 }, missing: 'Rod Diameter, Rod Length', type: 'openShape',
+            dimensions: { A: 0.008, B: 0.025 }, lines: ['Rod Diameter 8 mm', 'Rod Length 25 mm'],
+        },
+        h: {
+            kind: 'drum', family: 'H', engineFamily: 'drum', mm: { A: 14, C: 7, D: 2, E: 11, F: 2 }, type: 'openShape',
+            missing: 'Flange Diameter, Post Diameter, Top Flange Thickness, Winding Height, Bottom Flange Thickness',
+            dimensions: { A: 0.014, B: 0.015, C: 0.007, D: 0.002, E: 0.011, F: 0.002 },
+            lines: ['Flange Diameter 14 mm', 'Post Diameter 7 mm', 'Top Flange Thickness 2 mm', 'Winding Height 11 mm', 'Bottom Flange Thickness 2 mm'],
+        },
+        molded: {
+            kind: 'moulded', family: 'Moulded', mm: { A: 22, C: 22, B: 13, E: 17, F: 8, D: 9 }, type: 'closedShape',
+            missing: 'Body Length, Body Width, Body Height, Coil Space Outer Diameter, Post Diameter, Coil Space Height, Body Material',
+            dimensions: { A: 0.022, B: 0.013, C: 0.022, D: 0.009, E: 0.017, F: 0.008 },
+            lines: ['Body Length 22 mm', 'Body Height 13 mm', 'Coil Space Outer Diameter 17 mm', 'Post Diameter 8 mm', 'Coil Space Height 9 mm'],
+        },
+    };
+    const coreEditor = (page) => page.locator(`[data-cy="${MB}-Bench-editor-core"]`);
+    const dimensionInput = (page, letter) => coreEditor(page).locator(`[data-cy$="-CoreDimension-${letter}-number-input"] input`);
+    const coreNow = (page) => page.evaluate(`JSON.parse(JSON.stringify(${store('mas')}.mas.magnetic.core))`);
+
+    async function typeDimension(page, letter, millimetres) {
+        const input = dimensionInput(page, letter);
+        await input.click();
+        await input.fill(String(millimetres));
+        await input.press('Tab');
+    }
+
+    async function openConfigurator(page, { kind, family }) {
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/);
+        await openStructure(page);
+        await page.locator(`[data-cy="${MB}-Bench-Kind-change"]`).click();
+        const option = page.locator(`[data-cy="${MB}-Bench-Kind-option-${kind}"]`);
+        await expect(option).toBeEnabled({ timeout: 60000 });
+        await option.click();
+        // The list is the kind's once the engine has answered for it.
+        await expect.poll(async () => (await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies')).includes('EE'), { timeout: 60000 }).toBe(false);
+        await pickOption(page, '-AdvancedCoreInfo-ShapeFamilies', family);
+    }
+
+    for (const [family, design] of Object.entries(CONFIGURED)) {
+        test(`BENCH-32: a ${family} core is given by its dimensions: named while missing, then drawn, wound and simulated (ABT #3679)`, async ({ page }) => {
+            const errors = collectConsoleErrors(page);
+            await installActivityProbe(page);
+            await buckDesignInBuilder(page);
+            const before = await coreNow(page);
+            await openConfigurator(page, design);
+
+            // Boxes start empty: what is missing is said, there is no drawing and no result, and the design keeps its core.
+            const draft = page.locator(`[data-cy="${MB}-Bench-CoreDraft"]`);
+            await expect(draft).toContainText(`Still missing: ${design.missing}.`, { timeout: 30000 });
+            await expect(page.locator(`[data-cy="${MB}-Bench-Canvas"]`)).toBeHidden();
+            await expect(page.locator(`[data-cy^="${MB}-Bench-Results-"]`).first()).toBeHidden();
+            await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toContainText(`${design.family}, not finished`);
+            expect((await coreNow(page)).functionalDescription).toEqual(before.functionalDescription);
+            // Neither a shape list, nor Customize, nor a gap to set.
+            await expect(coreEditor(page).locator('[data-cy$="-ShapeNames-container"]')).toHaveCount(0);
+            await expect(coreEditor(page).locator('[data-cy$="-Core-Customize-button"]')).toHaveCount(0);
+            await expect(coreEditor(page).locator('[data-cy$="-Core-GapToInductance-button"]')).toHaveCount(0);
+            await expect(coreEditor(page).locator('.core-config-gap-cell')).toHaveCount(0);
+
+            for (const [letter, value] of Object.entries(design.mm)) {
+                await expect(dimensionInput(page, letter)).toHaveValue('');
+                await typeDimension(page, letter, value);
+            }
+            if (family === 'molded') {
+                // A moulded body is pressed from powder: only powders are offered.
+                await expect(draft).toContainText('Still missing: Body Material.');
+                await pickOption(page, '-MaterialManufacturers', 'Magnetics');
+                expect((await selectOptions(page, '-MaterialNames')).every((name) => !/^[A-Z]$/.test(name))).toBe(true);
+                await pickOption(page, '-MaterialNames', 'Kool Mµ 60');
+            }
+            await expect(draft).toHaveCount(0, { timeout: 30000 });
+
+            await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.family, { timeout: 60000 }).toBe(design.engineFamily ?? family);
+            const { functionalDescription } = await coreNow(page);
+            expect(functionalDescription.type).toBe(design.type);
+            // No gap of the user's: MKF records its own residual entry on the post of an open core.
+            expect(functionalDescription.gapping.filter(({ type }) => type !== 'residual')).toEqual([]);
+            expect(functionalDescription.shape.type).toBe('custom');
+            const nominals = Object.fromEntries(Object.entries(functionalDescription.shape.dimensions).map(([letter, { nominal }]) => [letter, nominal]));
+            expect(Object.keys(nominals).sort()).toEqual(Object.keys(design.dimensions).sort());
+            for (const [letter, value] of Object.entries(design.dimensions)) expect(nominals[letter]).toBeCloseTo(value, 9);
+            if (family === 'h') await expect(coreEditor(page).locator('[data-cy$="-CoreDimension-B"]')).toHaveText(/Total Height\s*15 mm/);
+
+            // Drawn by the engine, every dimension named on it, the one being typed highlighted.
+            const lines = page.locator(`[data-cy="${MB}-Bench-CoreDimensionLines"]`);
+            for (const line of design.lines) await expect(lines).toContainText(line, { timeout: 60000 });
+            await dimensionInput(page, 'A').focus();
+            await expect(page.locator(`[data-cy="${MB}-Bench-CoreDimensionLine-A"]`)).toHaveClass('on');
+            // No name is written over another, in a wide window or a narrow one.
+            for (const width of [1440, 1280, 1000]) {
+                await page.setViewportSize({ width, height: 720 });
+                await expect.poll(() => lines.evaluate((svg) => {
+                    const boxes = [...svg.querySelectorAll('g text')].map((text) => text.getBoundingClientRect());
+                    const over = boxes.filter((a, i) => boxes.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+                    return { named: boxes.length > 0, over: over.length };
+                }), { timeout: 10000 }).toEqual({ named: true, over: 0 });
+                await page.screenshot({ path: `test-results/configurator-${family}-${width}.png` });
+            }
+            await page.setViewportSize({ width: 1280, height: 720 });
+
+            // Wound and simulated on the new core.
+            await waitForIdle(page);
+            await expect.poll(() => page.evaluate(`${store('mas')}.mas.magnetic.coil.turnsDescription?.length ?? 0`), { timeout: 60000 }).toBeGreaterThan(0);
+            await expect.poll(async () => (await stripAndOutputs(page)).outputs?.coreLosses?.coreLosses ?? 0, { timeout: 60000 }).toBeGreaterThan(0);
+            await page.screenshot({ path: `test-results/configurator-${family}.png` });
+            // The page itself reports no failure: neither a shape table that has nothing to list, nor a read of every material.
+            const failures = await page.evaluate(() => {
+                const { records } = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('engineDiagnostics');
+                return { errors: records.filter(({ level }) => level === 'ERROR').map(({ message }) => message), entries: records.length };
+            });
+            expect(failures.errors).toEqual([]);
+            expect(failures.entries).toBeLessThan(40);
+
+            // One dimension changed is the design's at once.
+            await typeDimension(page, 'A', design.mm.A + 1);
+            await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.dimensions.A.nominal, { timeout: 60000 }).toBeCloseTo(design.dimensions.A + 0.001, 9);
+            await expect(lines).toContainText(design.lines[0].replace(/\d+ mm/, `${design.mm.A + 1} mm`), { timeout: 60000 });
+            expectNoConsoleErrors(errors);
+        });
+    }
+
+    test('BENCH-33: dimensions the engine refuses stay as typed with its reason, and the design keeps its core (ABT #3679)', async ({ page }) => {
+        await installActivityProbe(page);
+        await buckDesignInBuilder(page);
+        await openConfigurator(page, CONFIGURED.rod);
+        for (const [letter, value] of Object.entries(CONFIGURED.rod.mm)) await typeDimension(page, letter, value);
+        const coreFamily = async () => (await coreNow(page)).functionalDescription.shape.family;
+        await expect.poll(coreFamily, { timeout: 60000 }).toBe('rod');
+        await waitForIdle(page);
+
+        // A bore wider than the rod.
+        await typeDimension(page, 'H', 9);
+        const draft = page.locator(`[data-cy="${MB}-Bench-CoreDraft"]`);
+        await expect(draft).toContainText('The engine refused these dimensions.', { timeout: 60000 });
+        await expect(draft).toContainText('is not smaller than the rod diameter');
+        await expect(draft).not.toContainText('INVALID_CORE_DATA');
+        await expect(dimensionInput(page, 'H')).toHaveValue('9');
+        await expect(dimensionInput(page, 'A')).toHaveValue('8');
+        await page.screenshot({ path: 'test-results/configurator-refused.png' });
+        expect((await coreNow(page)).functionalDescription.shape.dimensions.H).toBeUndefined();
+
+        await typeDimension(page, 'H', 3);
+        await expect(draft).toHaveCount(0, { timeout: 60000 });
+        await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.dimensions.H?.nominal, { timeout: 60000 }).toBeCloseTo(0.003, 9);
+
+        // Undo takes the bore back, from the design and from its box.
+        await waitForIdle(page);
+        await page.locator('[data-cy="Header-History-undo"]').click();
+        await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.dimensions.H, { timeout: 60000 }).toBeUndefined();
+        await expect(dimensionInput(page, 'H')).toHaveValue('');
+        await expect(dimensionInput(page, 'A')).toHaveValue('8');
+    });
+
+    test('BENCH-34: the post of a moulded core has its own powder, or none, and the body keeps its own (ABT #3679)', async ({ page }) => {
+        await installActivityProbe(page);
+        await buckDesignInBuilder(page);
+        await openConfigurator(page, CONFIGURED.molded);
+        for (const [letter, value] of Object.entries(CONFIGURED.molded.mm)) await typeDimension(page, letter, value);
+        await pickOption(page, '-MaterialManufacturers', 'Magnetics');
+        await pickOption(page, '-MaterialNames', 'Kool Mµ 60');
+        const material = async () => {
+            const { material: value } = (await coreNow(page)).functionalDescription;
+            return (Array.isArray(value) ? value : [value]).map((each) => (typeof each === 'string' ? each : each.name));
+        };
+        await expect.poll(material, { timeout: 60000 }).toEqual(['Kool Mµ 60']);
+        await waitForIdle(page);
+        await pickOption(page, '-PostMaterialNames', 'No magnetic material');
+        await expect.poll(material, { timeout: 60000 }).toEqual(['air', 'Kool Mµ 60']);
+        await waitForIdle(page);
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toContainText('Kool Mµ 60');
+        await pickOption(page, '-MaterialNames', 'Kool Mµ 26');
+        await expect.poll(material, { timeout: 60000 }).toEqual(['air', 'Kool Mµ 26']);
+        await waitForIdle(page);
+        await pickOption(page, '-PostMaterialNames', 'Same as the body');
+        await expect.poll(material, { timeout: 60000 }).toEqual(['Kool Mµ 26']);
+        await waitForIdle(page);
+
+        // A powder of the user's own, in no catalogue list, stays when a dimension changes.
+        await page.evaluate(() => {
+            const mas = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas');
+            const { functionalDescription } = mas.mas.magnetic.core;
+            functionalDescription.material = { ...functionalDescription.material, name: 'My own powder' };
+            mas.importedMas();
+        });
+        await waitForIdle(page);
+        await typeDimension(page, 'B', 14);
+        await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.dimensions.B.nominal, { timeout: 60000 }).toBeCloseTo(0.014, 9);
+        expect(await material()).toEqual(['My own powder']);
+    });
+
+    test('BENCH-35: on an empty design a rod is completed with its dimensions and its material (ABT #3679)', async ({ page }) => {
+        const errors = collectConsoleErrors(page);
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        await page.locator('[data-cy="Header-New"]').click();
+        await page.locator('[data-cy="Header-New-empty"]').click();
+        await pickOption(page, `${MB}-AdvancedCoreInfo-ShapeFamilies`, 'Rod');
+        const draft = page.locator(`[data-cy="${MB}-Bench-CoreDraft"]`);
+        await expect(draft).toContainText('Still missing: Rod Diameter, Rod Length, Material.', { timeout: 30000 });
+        for (const [letter, value] of Object.entries(CONFIGURED.rod.mm)) await typeDimension(page, letter, value);
+        await expect(draft).toContainText('Still missing: Material.');
+        await pickFirstOption(page, `${MB}-MaterialManufacturers`);
+        await pickFirstOption(page, `${MB}-MaterialNames`);
+        await expect(draft).toHaveCount(0, { timeout: 30000 });
+        await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.family, { timeout: 60000 }).toBe('rod');
+        await expect.poll(async () => (await coreNow(page)).processedDescription != null, { timeout: 60000 }).toBe(true);
+        await expect(page.locator(`[data-cy="${MB}-Bench-node-core"]`)).toContainText('Rod 8 × 25 mm');
+        expectNoConsoleErrors(errors);
     });
 
     test('BENCH-8: one history of screens and changes: Undo returns to the screen, then reverts the change', async ({ page }) => {
