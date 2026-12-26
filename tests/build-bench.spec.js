@@ -33,6 +33,7 @@
  *           design that passes lists what was checked; one that fails is not "set": the next step names what fails and
  *           opens it, and the failing part has no tick (ABT #3920).
  * BENCH-30: a coil the engine refuses to wind is a failing row and is said on the canvas, until it winds again (ABT #3920).
+ * BENCH-31: a turns change made just as the bench opens is kept, not undone by the turns panel's own opening (ABT #4000).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -708,6 +709,34 @@ test.describe('Build bench', () => {
 
         await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
         expect(await page.evaluate(() => window.__bench22.simulatedTurns), 'one simulation, of the wound coil').toEqual([turns]);
+    });
+    test('BENCH-31: a turns change made as the turns panel opens is kept, and the panel shows it', async ({ page }) => {
+        await installActivityProbe(page);
+        await buckDesignInBuilder(page);
+        // The change is made the moment the bench's turns field is in the page, before the panel's own delayed write.
+        await page.evaluate(`(() => {
+            const winding = () => ${store('mas')}.mas.magnetic.coil.functionalDescription[0];
+            window.__bench31 = null;
+            new MutationObserver((_, observer) => {
+                if (document.querySelector('[data-cy^="${MB}-Bench-editor-"] [data-cy$="-NumberTurns-number-input"]') == null) return;
+                observer.disconnect();
+                const before = winding().numberTurns;
+                winding().numberTurns = before + 1;
+                ${store('magneticBuilderTaskQueue')}.numberTurnsUpdated(true, before + 1);
+                window.__bench31 = { before };
+            }).observe(document.body, { childList: true, subtree: true });
+        })()`);
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        await page.waitForFunction(() => window.__bench31 != null, null, { timeout: 60000 });
+        const { before } = await page.evaluate(() => window.__bench31);
+        await waitForIdle(page);
+        const winding = await page.evaluate(`(() => {
+            const coil = ${store('mas')}.mas.magnetic.coil;
+            return { turns: coil.functionalDescription[0].numberTurns, wound: coil.turnsDescription.length / coil.functionalDescription[0].numberParallels };
+        })()`);
+        expect(winding, 'the design keeps the change, wound').toEqual({ turns: before + 1, wound: before + 1 });
+        await expect(page.locator(`[data-cy^="${MB}-Bench-editor-"] [data-cy$="-NumberTurns-number-input"] input`).first()).toHaveValue(String(before + 1));
     });
     test('BENCH-23: a design put back while the bench checks the one it opened with is kept, not overwritten by the answer', async ({ page }) => {
         await buckDesignInBuilder(page);
