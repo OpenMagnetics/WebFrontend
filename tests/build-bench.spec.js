@@ -39,6 +39,13 @@
  * BENCH-33: dimensions the engine refuses stay as typed, with its reason; the design keeps its core (ABT #3679).
  * BENCH-34: a moulded core's post has its own powder or none; the body keeps its own (ABT #3679).
  * BENCH-35: on an empty design a rod is completed with its dimensions and its material (ABT #3679).
+ * BENCH-36: a winding changed to foil, litz and round is wound, simulated and drawn each time, with the editor open
+ *           (ABT #4192).
+ * BENCH-37: an insulated coating offers AWG sizes with their millimetres; a wire without a size in that coating is asked
+ *           for one, and the design keeps its wire until then (ABT #4192).
+ * BENCH-38: the Numbers of the part being edited come first, Coil info gives the winding's current density, and the
+ *           results row has the peak flux density, four digits at most and the ambient under the hottest point (ABT #4192).
+ * BENCH-39: the structure opened by the user stays open when a slow wind completes the design again (ABT #4192).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -623,6 +630,122 @@ test.describe('Build bench', () => {
         await expect(page.locator('[data-cy="Header-History-list"] [data-kind="screen"]').first()).toBeVisible();
         await page.locator('[data-cy="Header-History-keep"]').click();
         await expect(page.locator('[data-cy="Header-History-kept"]')).toContainText('Build');
+    });
+
+    /** A flyback with its core and wires advised, simulated, with the wires of its secondary in the editor. */
+    async function flybackSecondary(page) {
+        await openWizardInSpecify(page, getWizard('flyback'));
+        await designMagneticToBench(page);
+        await adviseOnBench(page);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'current', { timeout: 60000 });
+        await openStructure(page);
+        await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
+        await page.locator(`[data-cy="${MB}-Bench-editor-windings"]`).getByText('Secondary', { exact: true }).first().click();
+    }
+    const secondaryWire = (page) => page.evaluate(`(() => {
+        const { type, name, standardName, coating } = ${store('mas')}.mas.magnetic.coil.functionalDescription[1].wire;
+        return { type, name: name ?? null, standardName: standardName ?? null, coating: coating?.type ?? null };
+    })()`);
+    const drawing = (page) => page.locator(`[data-cy="${MB}-Bench-drawing-basic"] svg`).first().evaluate((svg) => svg.outerHTML);
+
+    test('BENCH-36: a winding changed to foil, litz and round is wound, simulated and drawn each time, with the editor open (ABT #4192)', async ({ page }) => {
+        test.setTimeout(300000);
+        await flybackSecondary(page);
+        const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
+        const fold = page.locator(`[data-cy="${MB}-Bench-Structure-fold"]`);
+        const advised = (await secondaryWire(page)).name;
+        for (const [label, type] of [['Foil', 'foil'], ['Litz', 'litz'], ['Round', 'round']]) {
+            const before = await drawing(page);
+            const losses = await strip.locator(`[data-cy="${MB}-Bench-Results-windingLosses"]`).getAttribute('data-value');
+            await pickOption(page, '-WireType', label);
+            await expect.poll(async () => (await secondaryWire(page)).type, { timeout: 20000 }).toBe(type);
+            expect((await secondaryWire(page)).name, `${label}: the advised wire's name is gone`).not.toBe(advised);
+            await expect.poll(async () => (await drawing(page)) !== before, { message: `${label}: drawn`, timeout: 40000 }).toBe(true);
+            await expect.poll(async () => await strip.getAttribute('data-outputs') === 'current'
+                && await strip.locator(`[data-cy="${MB}-Bench-Results-windingLosses"]`).getAttribute('data-value') !== losses,
+            { message: `${label}: simulated`, timeout: 60000 }).toBe(true);
+            await expect(fold, `${label}: the editor stays open`).toHaveAttribute('aria-expanded', 'true');
+        }
+    });
+
+    test('BENCH-37: an insulated coating offers AWG sizes; a wire without one is asked for it (ABT #4192)', async ({ page }) => {
+        test.setTimeout(300000);
+        await flybackSecondary(page);
+        const refusal = page.locator('[data-cy$="-WireEdit-refused"]');
+        // The advised wire is an insulated one: its sizes are AWG, each with its diameter.
+        expect((await secondaryWire(page)).coating).toBe('insulated');
+        let sizes = [];
+        await expect.poll(async () => (sizes = await selectOptions(page, '-WireConductingDiameter')).length, { timeout: 30000 }).toBeGreaterThan(10);
+        for (const size of sizes) expect(size).toMatch(/^[\d.]+ AWG, [\d.]+ mm$/);
+        await pickOption(page, '-WireConductingDiameter', sizes.find((size) => size.startsWith('26 AWG,')));
+        await expect.poll(async () => (await secondaryWire(page)).standardName, { timeout: 20000 }).toBe('26 AWG');
+
+        // Enamelled, it has the metric sizes; one of those does not exist insulated.
+        await pickOption(page, '-WireCoating', 'Enamel grade 1');
+        await expect.poll(async () => (await secondaryWire(page)).coating, { timeout: 20000 }).toBe('enamelled');
+        await pickOption(page, '-WireConductingDiameter', '0.5 mm');
+        await expect.poll(async () => (await secondaryWire(page)).standardName, { timeout: 20000 }).toBe('0.5 mm');
+        await expect(refusal).toHaveCount(0);
+        await pickOption(page, '-WireCoating', 'TIW, TR 155, BV 9.0 kV');
+        await expect(refusal).toContainText('AWG sizes only', { timeout: 20000 });
+        expect(await secondaryWire(page)).toMatchObject({ coating: 'enamelled', standardName: '0.5 mm' });
+        await pickOption(page, '-WireConductingDiameter', sizes.find((size) => size.startsWith('24 AWG,')));
+        await expect.poll(async () => await secondaryWire(page), { timeout: 20000 }).toMatchObject({ coating: 'insulated', standardName: '24 AWG' });
+        await expect(refusal).toHaveCount(0);
+    });
+
+    test('BENCH-38: the numbers of the part being edited come first, with the current density (ABT #4192)', async ({ page }) => {
+        test.setTimeout(300000);
+        await flybackSecondary(page);
+        const shown = (key) => page.locator(`[data-cy="${MB}-Bench-Results-${key}-value"]`);
+        await expect(shown('peakFluxDensity')).toHaveText(/^[\d.]+ m?T$/);
+        for (const text of await page.locator(`[data-cy^="${MB}-Bench-Results-"][data-cy$="-value"]`).allInnerTexts()) {
+            expect(text.replace(/[^\d]/g, '').replace(/^0+/, '').length, text).toBeLessThanOrEqual(4);
+        }
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-hottestPoint-ambient"]`)).toHaveText(/^\+[\d.]+ over [\d.]+ °C ambient$/);
+
+        await page.getByText('Numbers', { exact: true }).click();
+        const top = async (panel) => (await page.locator(panel).first().boundingBox());
+        const first = async () => {
+            const [coil, core] = [await top('.coilinfo-panel'), await top('.coreinfo-panel')];
+            return coil.y < core.y || (coil.y === core.y && coil.x < core.x) ? 'coil' : 'core';
+        };
+        await expect.poll(first).toBe('coil');
+        const density = page.locator('[data-cy$="-EffectiveCurrentDensityPerWinding-container"]');
+        await expect(density).toContainText('A/mm²', { timeout: 30000 });
+        const expected = await page.evaluate(`(async () => {
+            const mas = ${store('mas')}.mas;
+            return ${store('magneticBuilderTaskQueue')}.calculateEffectiveCurrentDensity(mas.magnetic.coil.functionalDescription[1], mas.inputs.operatingPoints[0], 1);
+        })()`);
+        expect(expected).toBeGreaterThan(0);
+        await expect(density).toContainText(String(Number(expected.toFixed(2))));
+        // The strip and Core info state the same peak, the one the losses are computed with.
+        const inTesla = async (locator) => { const [, value, unit] = (await locator.innerText()).replace(/\s+/g, ' ').match(/([\d.]+) (m?T)\b/); return value * (unit === 'mT' ? 1e-3 : 1); };
+        const peak = page.locator('.coreinfo-panel [data-cy$="-MagneticFluxDensityPeak-container"]');
+        expect(Math.abs(await inTesla(peak) - await inTesla(shown('peakFluxDensity')))).toBeLessThan(0.0006);
+        await page.locator(`[data-cy="${MB}-Bench-node-core"]`).click();
+        await expect.poll(first).toBe('core');
+    });
+
+    test('BENCH-39: the structure opened by the user stays open when a slow wind completes the design again (ABT #4192)', async ({ page }) => {
+        test.setTimeout(300000);
+        await flybackSecondary(page);
+        const fold = page.locator(`[data-cy="${MB}-Bench-Structure-fold"]`);
+        const arrangement = page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`);
+        await expect(arrangement).toHaveAttribute('data-set', 'true');
+        // The coil as it is while a busy engine has not wound it yet, long enough for the part not to be set, then wound.
+        await page.evaluate(`(() => {
+            const coil = ${store('mas')}.mas.magnetic.coil;
+            window.__turns = coil.turnsDescription;
+            coil.turnsDescription = null;
+        })()`);
+        await expect(arrangement).toHaveAttribute('data-set', 'false', { timeout: 10000 });
+        await page.waitForFunction((since) => performance.now() - since > 2500, await page.evaluate(() => performance.now()));
+        await page.evaluate(`(() => { ${store('mas')}.mas.magnetic.coil.turnsDescription = window.__turns; })()`);
+        await expect(arrangement).toHaveAttribute('data-set', 'true', { timeout: 10000 });
+        await page.waitForFunction((since) => performance.now() - since > 2500, await page.evaluate(() => performance.now()));
+        await expect(fold).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator(`[data-cy="${MB}-Bench-editor-windings"]`)).toBeVisible();
     });
 
     test('BENCH-9: focus aids: folding by completeness, the next step and its button, one-line parts, Focus mode', async ({ page }) => {

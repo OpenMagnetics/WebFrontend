@@ -11,7 +11,7 @@ import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useAdviseCacheStore } from '../stores/adviseCache'
 import { useCrossReferencerStore } from '../stores/crossReferencer'
-import { deepCopy, formatInductance, formatPower, formatTemperature } from 'WebSharedComponents/assets/js/utils.js'
+import { deepCopy, formatInductance, formatMagneticFluxDensity, formatPower, formatTemperature } from 'WebSharedComponents/assets/js/utils.js'
 import { resultCells, ResultQuantity } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/resultsStrip.js'
 import { coreSummary, windingsSummary } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/benchStructure.js'
 
@@ -36,7 +36,7 @@ const VIEWS = Object.freeze([
 function formatQuantity(value, quantity) {
     if (value == null) return '–';
     if (quantity === ResultQuantity.PowerDensity) return `${Number(value.toPrecision(3))} W/cm³`;
-    const shown = { [ResultQuantity.Inductance]: formatInductance, [ResultQuantity.Power]: formatPower, [ResultQuantity.Temperature]: formatTemperature }[quantity](value);
+    const shown = { [ResultQuantity.Inductance]: formatInductance, [ResultQuantity.FluxDensity]: formatMagneticFluxDensity, [ResultQuantity.Power]: formatPower, [ResultQuantity.Temperature]: formatTemperature }[quantity](value);
     return `${shown.label} ${shown.unit}`;
 }
 

@@ -16,6 +16,7 @@
  * The fixture is the user's saved design (the 4-turn state); the test sets 8 turns in memory, the
  * state the user reported first. It drives the real engine committed with the web.
  */
+import { switchDesignFlow } from './utils/designFlow.js';
 import { loadMasFile } from './utils/flowDriver.js';
 import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
@@ -197,4 +198,17 @@ test('CORE-HOLD-2370-SUMMARY-CHECK-FAILS: when analyze_results fails the summary
   await expect(table.locator('tr', { hasText: 'Core Losses (Pcore)' }).locator('td.param-val')).not.toHaveText(/\d\s*m?W/);
   await expect(table.locator('tr', { hasText: 'Total Losses' }).locator('td.param-val')).not.toHaveText(/\d\s*m?W/);
   await expect(page.locator('.datasheet-container')).not.toContainText(FLUX_VALUE);
+});
+
+test('CORE-HOLD-BENCH: on the Build bench a held core has no peak flux density, with the hold on hover (ABT #4192)', async ({ page }, testInfo) => {
+  test.setTimeout(240000);
+  await loadDesignWithTurns(page, testInfo, 8);
+  await expect(heldHint(page)).toBeVisible({ timeout: 120000 });
+  await switchDesignFlow(page);
+  const strip = page.locator('[data-cy="BuildBench-MagneticBuilder-Bench-Results"]');
+  await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 60000 });
+  // The losses before the hold, as Core Info shows them, never the held core's microwatts.
+  await expect.poll(async () => Number(await strip.locator('[data-cy$="-Results-coreLosses"]').getAttribute('data-value')), { timeout: 60000 }).toBeGreaterThan(5);
+  await expect(strip.locator('[data-cy$="-Results-peakFluxDensity-value"]')).toHaveText('–');
+  await expect(strip.locator('[data-cy$="-Results-peakFluxDensity"]')).toHaveAttribute('title', /above the Curie temperature of N49/);
 });
