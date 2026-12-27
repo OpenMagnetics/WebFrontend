@@ -29,6 +29,7 @@ import fs from 'node:fs';
 import { test, expect } from './_coverage.js';
 import { BASE_URL, engineLogRecords } from './utils/index.js';
 import { installActivityProbe, activityMark, waitForIdle } from './utils/activity.js';
+import { switchDesignFlow } from './utils/designFlow.js';
 import { typeSi, enterLossPoints, fitSteinmetz, unitScale } from './utils/materialEditor.js';
 
 const FIXTURE = new URL('./fixtures/default_two_winding_pq2715.json', import.meta.url).pathname;
@@ -66,6 +67,10 @@ async function defineShell(page, { name, manufacturer, type }) {
   await expect(page.locator('[data-cy$="-Core-ShellMaterial"]').first()).toBeVisible();
   await page.locator('[data-cy$="-Core-DefineShellMaterial-button"]').first().click();
   await expect(page.locator('[data-cy$="-ShellMaterialTitle"]').first()).toBeVisible({ timeout: 60000 });
+  await fillShell(page, { name, manufacturer, type });
+}
+
+async function fillShell(page, { name, manufacturer, type }) {
   const names = page.locator('[data-cy$="-AdvancedCoreSelectorMaterial-MaterialName-text-input"]');
   await expect(names.first()).toBeVisible({ timeout: 60000 });
   await expect(names.first(), 'a new shell starts without a name').toHaveValue('');
@@ -160,10 +165,20 @@ async function engineInductance(shell, { coil, operatingPoint }) {
   return Number(answer(mkf.calculate_inductance_from_number_turns_and_gapping(core, JSON.stringify(coil), JSON.stringify(operatingPoint), '{}')));
 }
 
-async function loadPq(page, testInfo, fixture = FIXTURE) {
+// A design with every excitation a hundredth of its own: a 4 mm drum takes that, not the PQ's 2.9 A.
+const EXCITATION_AMPLITUDES = new Set(['data', 'amplitudes', 'peak', 'peakToPeak', 'offset', 'rms', 'average', 'positivePeak', 'negativePeak']);
+function withAHundredthOfItsExcitation(design) {
+  const scale = (value) => (Array.isArray(value) ? value.map(scale) : typeof value === 'number' ? value / 100 : value);
+  const walk = (node) => Object.fromEntries(Object.entries(node).map(([key, value]) => [key,
+    EXCITATION_AMPLITUDES.has(key) ? scale(value) : value != null && typeof value === 'object' && !Array.isArray(value) ? walk(value) : value]));
+  for (const point of (design.inputs ?? design.mas.inputs).operatingPoints) point.excitationsPerWinding = point.excitationsPerWinding.map(walk);
+  return design;
+}
+
+async function loadPq(page, testInfo, fixture = FIXTURE, change = (design) => design) {
   await installActivityProbe(page);
   const file = testInfo.outputPath('design.json');
-  fs.writeFileSync(file, fs.readFileSync(fixture, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify(change(JSON.parse(fs.readFileSync(fixture, 'utf8')))));
   const alerts = [];
   page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.accept(); });
   await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
@@ -554,5 +569,95 @@ test.describe('drum cores in the Magnetic Builder (ABT #2410)', () => {
     expect(result.none).toEqual({ valid: false, reason: 'Loading the core outline from MKF…' });
     expect(result.failed).toEqual({ valid: false, reason: 'MKF could not draw this core: the reason' });
     expect(result.parseError).toContain('MKF did not return a core drawing: Exception: [INVALID_CORE_DATA] no core');
+  });
+
+  test('DRUM-10: on the Build bench a semi-shielded drum asks for its shell material, says what does not fit, and is simulated once the shell is defined, or says why the engine refuses (ABT #3680)', async ({ page }, testInfo) => {
+    const BENCH = 'BuildBench-MagneticBuilder';
+    const bench = (name) => page.locator(`[data-cy="${BENCH}-Bench-${name}"]`);
+    await loadPq(page, testInfo, FINE_WIRE_FIXTURE, withAHundredthOfItsExcitation);
+    await switchDesignFlow(page);
+    await expect(page).toHaveURL(/\/build$/);
+    await expect(bench('node-core')).toBeVisible({ timeout: 60000 });
+    if (await bench('Structure-fold').getAttribute('aria-expanded') === 'false') await bench('Structure-fold').click();
+    // The shell is a semi-shielded drum's: this design's own core asks for none.
+    await bench('node-core').click();
+    await expect(page.locator('[data-cy$="-ShapeFamilies-select"]').first()).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('[data-cy$="-Core-ShellMaterial"]')).toHaveCount(0);
+    await bench('Kind-change').click();
+    await expect(bench('Kind-option-drumAndRing')).toBeEnabled({ timeout: 60000 });
+    await bench('Kind-option-drumAndRing').click();
+    await pick(page, '-ShapeFamilies', 'DRUMSEMISHIELDED');
+    await pick(page, '-ShapeNames', DRS_NOW);
+
+    // Not a finished core: the structure stays open on it, and the next step is the shell.
+    await expect(bench('node-core')).toHaveAttribute('data-set', 'false');
+    await expect(bench('node-core')).toContainText('no shell material');
+    await expect(bench('Structure-fold')).toHaveAttribute('aria-expanded', 'true');
+    await expect(bench('Next')).toContainText('give the material of the shell');
+    await expect(bench('Results-no-shell-material')).toBeVisible();
+    // The fit is judged without a simulation, by the engine: the sheet and the tick say what it says.
+    const fit = await page.evaluate(async () => {
+      const { waitForMkf } = await import('/WebSharedComponents/assets/js/mkfRuntime.js');
+      const mkf = await waitForMkf();
+      const mas = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas;
+      return JSON.parse(await mkf.calculate_fit_problems(JSON.stringify(mas.magnetic)));
+    });
+    const fits = fit.windingFits && fit.copperOverlaps.length === 0 && fit.turnsOutsideWindow.length === 0;
+    await expect(bench('node-arrangement')).toHaveAttribute('data-fails', String(!fits), { timeout: 60000 });
+
+    // The next step's button opens the shell's editor.
+    await bench('Next').locator('xpath=..').getByRole('button', { name: 'Define the shell material' }).click();
+    await expect(page.locator('[data-cy$="-ShellMaterialTitle"]').first()).toBeVisible({ timeout: 60000 });
+    await fillShell(page, { name: 'Bench epoxy', manufacturer: 'Test lab', type: 'MagneticEpoxy' });
+    await enterInitialPermeability(page, { temperature: 25, value: SHELL_PERMEABILITY });
+    await enterSaturation(page, SHELL_SATURATION);
+    await enterLosses(page, SHELL_LOSS_POINTS);
+    const mark = await activityMark(page);
+    await page.locator('button').filter({ hasText: /Apply changes/i }).first().click();
+    await waitForIdle(page, { since: mark, quietMs: 3000, timeout: 240000, label: 'the shell material' });
+
+    await expect(bench('node-core')).toHaveAttribute('data-set', 'true', { timeout: 60000 });
+    await expect(bench('Results-no-shell-material')).toHaveCount(0);
+    await expect(bench('Results')).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+    for (const cell of ['magnetizingInductance', 'coreLosses', 'windingLosses']) {
+      await expect(bench(`Results-${cell}`)).toHaveAttribute('data-value', /\d/);
+    }
+    await page.screenshot({ path: testInfo.outputPath('drs-on-the-bench.png') });
+
+    // The same core with the PQ's full 2.9 A: the engine refuses it, and the bench says so and why instead of waiting.
+    const fine = JSON.parse(fs.readFileSync(FINE_WIRE_FIXTURE, 'utf8'));
+    await page.evaluate((excitations) => {
+      const stores = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s;
+      stores.get('mas').mas.inputs.operatingPoints.forEach((point, i) => { point.excitationsPerWinding = excitations[i]; });
+      stores.get('state').resimulate();
+    }, (fine.inputs ?? fine.mas.inputs).operatingPoints.map(({ excitationsPerWinding }) => excitationsPerWinding));
+    await expect(bench('Results-refused')).toBeVisible({ timeout: 120000 });
+    await expect(bench('Next')).toContainText('The engine could not simulate this design');
+    await bench('Next').locator('xpath=..').getByRole('button', { name: 'Open the spec sheet' }).click();
+    const reason = bench('SpecSheet-row-refused-simulation');
+    await expect(reason).toHaveAttribute('data-verdict', 'fail');
+    // The engine's whole message, without its code.
+    await expect(reason.locator('.sheet-detail')).toHaveText(/\S+ \S+ \S+ \S+/);
+    await expect(reason).not.toContainText(/Exception|\[[A-Z_]+\]/);
+    await page.screenshot({ path: testInfo.outputPath('refused.png') });
+  });
+
+  test('DRUM-11: a semi-shielded drum loaded with its own material by name keeps its shell (ABT #3680)', async ({ page }, testInfo) => {
+    // Reading the named material's data replaced the whole list with it, and the shell was gone.
+    const shell = { type: 'custom', name: 'Loaded epoxy', material: 'magneticEpoxy', manufacturerInfo: { name: 'Test lab' },
+      permeability: { initial: [{ temperature: 25, value: SHELL_PERMEABILITY }] }, saturation: [SHELL_SATURATION],
+      volumetricLosses: { default: [{ method: 'steinmetz', ranges: [{ k: 1, alpha: 1.3, beta: 2.4, minimumFrequency: 1000, maximumFrequency: 1e6 }] }] } };
+    await loadPq(page, testInfo, DRS_FIXTURE, (design) => {
+      (design.magnetic ?? design.mas.magnetic).core.functionalDescription.material = ['95', shell];
+      return design;
+    });
+    const materials = () => page.evaluate(() => {
+      const { material } = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas.magnetic.core.functionalDescription;
+      return [material].flat().map((each) => `${typeof each}:${each.name ?? each}`);
+    });
+    // Its own material comes back in full, as an object, next to the shell.
+    await expect.poll(materials, { timeout: 60000 }).toEqual(['object:95', 'object:Loaded epoxy']);
+    await waitForIdle(page, { quietMs: 2000, timeout: 120000, label: 'the loaded design' });
+    expect(await materials()).toEqual(['object:95', 'object:Loaded epoxy']);
   });
 });

@@ -13,8 +13,8 @@
  * BENCH-7: the kind of magnetic (P5) follows the core; choosing another kind names the parts after it and narrows the
  *          core editor's families to the kind's, keeps the core until one of the kind is chosen, and leaves the
  *          classic builder unfiltered.
- * BENCH-28: the bench offers UI, UT, PQI, rod, h and molded, which the classic builder still hides; drumSemishielded
- *           stays hidden on both (Alf, 2026-12-19 and 2026-12-26).
+ * BENCH-28: the bench offers UI, UT, PQI, rod, h, molded and drumSemishielded, which the classic builder still hides
+ *           (Alf, 2026-12-19, 2026-12-26 and 2026-12-27).
  * BENCH-8: one history (P6) of screens and changes: from another screen Undo returns to the bench, once more it
  *          reverts the last change, Redo puts it back; a kept screen is listed.
  * BENCH-9: focus aids (P7): a finished design opens with the structure folded and one line saying what is next; a
@@ -46,6 +46,8 @@
  * BENCH-38: the Numbers of the part being edited come first, Coil info gives the winding's current density, and the
  *           results row has the peak flux density, four digits at most and the ambient under the hottest point (ABT #4192).
  * BENCH-39: the structure opened by the user stays open when a slow wind completes the design again (ABT #4192).
+ * BENCH-40: a moulded core whose post has its own powder shows its results, without the flux density the engine does not
+ *           state for it; the results row of one winding has no empty cell (ABT #3680).
  * BENCH-17: "Look from" 3D builds the design's solid (a three.js scene with meshes that carry vertices) in place of
  *          the section, and Section draws the section again (P17: what mb-layouts checked on the classic builder's
  *          geometry view, moved to the bench).
@@ -70,6 +72,9 @@ async function designInBuilder(page, wizard) {
 }
 
 const buckDesignInBuilder = (page) => designInBuilder(page, 'Buck-link');
+
+/** The classic builder shows its core lists once the engine has listed the cores; selectOptions itself waits 5 s only. */
+const classicCoreListsShown = (page) => expect(page.locator('[data-cy$="-AdvancedCoreInfo-ShapeFamilies-select"]').first()).toBeVisible({ timeout: 60000 });
 
 /** The structure folds on a finished design (P7): open it, once it has settled folded. */
 async function openStructure(page) {
@@ -322,19 +327,21 @@ test.describe('Build bench', () => {
         // The classic builder lists every family again.
         await switchDesignFlow(page);
         await expect(page).toHaveURL(/\/magnetic_tool$/);
+        await classicCoreListsShown(page);
         await expect.poll(async () => (await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies')).length, { timeout: 60000 }).toBeGreaterThan(5);
     });
 
-    test('BENCH-28: the bench offers UI, UT, PQI, rod, H and moulded, which the classic builder hides', async ({ page }) => {
+    test('BENCH-28: the bench offers UI, UT, PQI, rod, H, moulded and semi-shielded drums, which the classic builder hides', async ({ page }) => {
         // Alf, 2026-12-19: UI, UT and PQI draw, wind and simulate on the bench and are offered there; the classic builder
         // keeps hiding them (ABT #359). rod, h and molded, given by their dimensions, are offered on the bench too since
-        // ABT #3679 (Alf, 2026-12-26); drumSemishielded (its shell) stays hidden on both.
+        // ABT #3679 (Alf, 2026-12-26), and drumSemishielded, which asks for its shell, since ABT #3680 (Alf, 2026-12-27).
         const HIDDEN_IN_CLASSIC = ['Moulded', 'Rod', 'MOLDED', 'ROD', 'DRUMSEMISHIELDED', 'UI', 'UT', 'PQI', 'H'];
         await buckDesignInBuilder(page);
         const hiddenListedInClassic = async () => {
             const families = await selectOptions(page, '-AdvancedCoreInfo-ShapeFamilies');
             return families.length > 5 ? families.filter((f) => HIDDEN_IN_CLASSIC.includes(f)) : null;
         };
+        await classicCoreListsShown(page);
         await expect.poll(hiddenListedInClassic, { timeout: 60000 }).toEqual([]);
 
         await switchDesignFlow(page);
@@ -351,12 +358,13 @@ test.describe('Build bench', () => {
         await expect(moulded).toBeEnabled();
         expect(await offered('moulded')).toEqual(['Moulded']);
         expect(await offered('drum')).toEqual(expect.arrayContaining(['Rod', 'H']));
-        expect(await offered('drumAndRing')).not.toEqual(expect.arrayContaining(['DRUMSEMISHIELDED']));
+        expect(await offered('drumAndRing')).toEqual(expect.arrayContaining(['DRUMSEMISHIELDED']));
 
         // Back in the classic builder the seven are hidden again.
         await page.locator(`[data-cy="${MB}-Bench-Kind-close"]`).click();
         await switchDesignFlow(page);
         await expect(page).toHaveURL(/\/magnetic_tool$/);
+        await classicCoreListsShown(page);
         await expect.poll(hiddenListedInClassic, { timeout: 60000 }).toEqual([]);
     });
 
@@ -553,6 +561,35 @@ test.describe('Build bench', () => {
         await typeDimension(page, 'B', 14);
         await expect.poll(async () => (await coreNow(page)).functionalDescription.shape.dimensions.B.nominal, { timeout: 60000 }).toBeCloseTo(0.014, 9);
         expect(await material()).toEqual(['My own powder']);
+    });
+
+    test('BENCH-40: a moulded core whose post has its own powder shows its results (ABT #3680)', async ({ page }) => {
+        await installActivityProbe(page);
+        await buckDesignInBuilder(page);
+        await openConfigurator(page, CONFIGURED.molded);
+        for (const [letter, value] of Object.entries(CONFIGURED.molded.mm)) await typeDimension(page, letter, value);
+        await pickOption(page, '-MaterialManufacturers', 'Magnetics');
+        await pickOption(page, '-MaterialNames', 'Kool Mµ 60');
+        await waitForIdle(page);
+        await pickOption(page, '-PostMaterialNames', 'Kool Mµ 26');
+        await expect.poll(async () => (await coreNow(page)).functionalDescription.material.length, { timeout: 60000 }).toBe(2);
+        const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await expect.poll(async () => {
+            const { cells, outputs } = await stripAndOutputs(page);
+            return cells.coreLosses > 0 && cells.coreLosses === outputs?.coreLosses?.coreLosses && cells.magnetizingInductance === outputs?.inductance?.magnetizingInductance?.magnetizingInductance?.nominal;
+        }, { timeout: 60000 }).toBe(true);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-peakFluxDensity-value"]`)).toHaveText('–');
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-peakFluxDensity"]`)).toHaveAttribute('title', /engine states none/);
+        await expect(page.locator('[data-cy$="-CoreInfo-SimulationError"]')).toHaveCount(0);
+        // The cells fill the row: the last one ends where the row ends.
+        for (const width of [1440, 1000, 390]) {
+            await page.setViewportSize({ width, height: 720 });
+            await expect.poll(() => strip.evaluate((row) => {
+                const cells = [...row.querySelectorAll('[data-value], .rstrip-cell')];
+                return Math.abs(cells.at(-1).getBoundingClientRect().right - row.getBoundingClientRect().right) < 1;
+            })).toBe(true);
+        }
     });
 
     test('BENCH-35: on an empty design a rod is completed with its dimensions and its material (ABT #3679)', async ({ page }) => {
