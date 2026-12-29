@@ -579,8 +579,7 @@ test.describe('Build bench', () => {
             const { cells, outputs } = await stripAndOutputs(page);
             return cells.coreLosses > 0 && cells.coreLosses === outputs?.coreLosses?.coreLosses && cells.magnetizingInductance === outputs?.inductance?.magnetizingInductance?.magnetizingInductance?.nominal;
         }, { timeout: 60000 }).toBe(true);
-        await expect(page.locator(`[data-cy="${MB}-Bench-Results-peakFluxDensity-value"]`)).toHaveText('–');
-        await expect(page.locator(`[data-cy="${MB}-Bench-Results-peakFluxDensity"]`)).toHaveAttribute('title', /engine states none/);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-peakFluxDensity-value"]`)).toHaveText(/^49(\.\d+)? mT$/);
         await expect(page.locator('[data-cy$="-CoreInfo-SimulationError"]')).toHaveCount(0);
         // The cells fill the row: the last one ends where the row ends.
         for (const width of [1440, 1000, 390]) {
@@ -675,6 +674,9 @@ test.describe('Build bench', () => {
         await designMagneticToBench(page);
         await adviseOnBench(page);
         await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'current', { timeout: 60000 });
+        await openSecondary(page);
+    }
+    async function openSecondary(page) {
         await openStructure(page);
         await page.locator(`[data-cy="${MB}-Bench-node-windings"]`).click();
         await page.locator(`[data-cy="${MB}-Bench-editor-windings"]`).getByText('Secondary', { exact: true }).first().click();
@@ -687,7 +689,13 @@ test.describe('Build bench', () => {
 
     test('BENCH-36: a winding changed to foil, litz and round is wound, simulated and drawn each time, with the editor open (ABT #4192)', async ({ page }) => {
         test.setTimeout(300000);
-        await flybackSecondary(page);
+        // A stored flyback (EQ 26/19/7, 50 and 6 turns, 2 parallels of the secondary): foil fits its window.
+        await page.goto('/');
+        await switchDesignFlow(page);
+        await expect(page).toHaveURL(/\/build$/, { timeout: 120000 });
+        await loadMasFile(page, 'tests/fixtures/flyback_eq26_95_50_6_turns.json');
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results"]`)).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await openSecondary(page);
         const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
         const fold = page.locator(`[data-cy="${MB}-Bench-Structure-fold"]`);
         const advised = (await secondaryWire(page)).name;

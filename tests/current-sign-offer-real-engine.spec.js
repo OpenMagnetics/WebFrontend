@@ -126,11 +126,12 @@ test('REAL-3: the customer file with four operating points lists all four, one c
   expect(await callsOf(page, 'invert_excitation_current')).toBe(4);
 
   // Native MKF at a fixed 55 C gives 0.7609 W + 2.5903 W = 3.3513 W winding losses at the second operating point. simulate()
-  // iterates the temperature (winding 104.5 C there), so it is not that number: the same engine called in node gives 3.7798 W.
+  // iterates the temperature (winding 104.5 C there), so it is not that number: the same engine called natively gives 3.6832 W (3.78 W before
+  // the field was solved again as the winding heats, ABT #3998).
   const losses = await masState(page, (mas) => mas.outputs.map((output) => ({ winding: output.windingLosses?.windingLosses, core: output.coreLosses?.coreLosses })));
   console.log('REAL-3 losses per operating point', JSON.stringify(losses));
-  expect(losses[1].winding).toBeGreaterThan(3.7798 * 0.99);
-  expect(losses[1].winding).toBeLessThan(3.7798 * 1.01);
+  expect(losses[1].winding).toBeGreaterThan(3.6832 * 0.99);
+  expect(losses[1].winding).toBeLessThan(3.6832 * 1.01);
 });
 
 // Screenshots of the offer before and after the click, for looking at (SCREENSHOT_DIR names the folder; outside the repository).

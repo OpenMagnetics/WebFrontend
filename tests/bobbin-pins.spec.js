@@ -13,9 +13,8 @@
  *         end on a pin, and pressing a pin moves the chosen end to it.
  */
 import { test, expect } from './_coverage.js';
-import { switchDesignFlow } from './utils/designFlow.js';
-import { openWizard, runAnalytical, goToMagneticBuilder, runCoreAdviser } from './utils/index.js';
-import { adviseAllWiresAndWait } from './utils/builder-helpers.js';
+import { openDesignFlow } from './utils/designFlow.js';
+import { loadMasFile } from './utils/flowDriver.js';
 
 const store = (name) => `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('${name}')`;
 
@@ -108,13 +107,9 @@ test.describe('Pins of the bobbin', () => {
         await page.goto('/build/pins');
         await expect(page).toHaveURL(/\/(magnetic_tool|engine_loader)$/, { timeout: 120000 });
 
-        await openWizard(page, 'Buck-link');
-        await runAnalytical(page);
-        await goToMagneticBuilder(page);
-        await runCoreAdviser(page);
-        await adviseAllWiresAndWait(page);
-        await switchDesignFlow(page);
-        await expect(page).toHaveURL(/\/build$/);
+        // A stored buck (E 16/8/5, 13 turns): the adviser may choose a core whose family has no pins on record.
+        await openDesignFlow(page);
+        await loadMasFile(page, 'tests/fixtures/buck_e16_95_13_turns.json');
 
         // The screen is a preview behind a switch in Settings, off by default: no button on the bench, and its
         // address opens Build.

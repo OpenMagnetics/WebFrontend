@@ -36,6 +36,10 @@ async function buckIn3D(page) {
     await openWizardInSpecify(page, getWizard('buck'));
     await designMagneticToBench(page);
     await adviseOnBench(page);
+    await showIn3D(page);
+}
+
+async function showIn3D(page) {
     await cy(page, `${MB}-Bench-View-button`).click();
     await cy(page, `${MB}-Bench-look-solid`).click();
     await cy(page, `${MB}-Bench-View-button`).click();
@@ -48,7 +52,10 @@ test.describe('Bench 3D pieces', () => {
 
     test('PIECES-1: the part comes apart into halves, bobbin and turns, and a pressed piece says what it is', async ({ page }) => {
         const errors = collectConsoleErrors(page);
-        await buckIn3D(page);
+        // A stored buck on an E 16/8/5: a pot core, which the adviser may choose, hides its turns.
+        await openDesignFlow(page);
+        await loadMasFile(page, 'tests/fixtures/buck_e16_95_13_turns.json');
+        await showIn3D(page);
         const turns = await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas.magnetic.coil.turnsDescription.length);
         const together = await drawn(page);
         expect(Object.keys(together).sort()).toEqual(['core-top', 'core-bottom', 'bobbin', ...Array.from({ length: turns }, (_, i) => `turn-${i}`)].sort());

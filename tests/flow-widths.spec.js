@@ -10,8 +10,9 @@
  * WIDTH-4: with no design open, no stage's text touches the edge of a phone's screen.
  */
 import { test, expect } from './_coverage.js';
-import { openDesignFlow, openWizardInSpecify, goToStage, designMagneticToBench } from './utils/designFlow.js';
-import { getWizard, runCoreAdviser } from './utils/index.js';
+import { openDesignFlow, openWizardInSpecify, goToStage } from './utils/designFlow.js';
+import { loadMasFile } from './utils/flowDriver.js';
+import { getWizard } from './utils/index.js';
 
 const LAPTOP = Object.freeze({ width: 1280, height: 800 });
 const PHONE = Object.freeze({ width: 390, height: 844 });
@@ -116,11 +117,11 @@ test.describe('The design flow at the widths people use', () => {
 
     test('WIDTH-5: the pin screen fits a phone, and its names and units keep apart', async ({ page }) => {
         await page.setViewportSize(LAPTOP);
-        await openWizardInSpecify(page, getWizard('buck'));
+        // A stored buck on an E 16/8/5: the adviser may choose a core whose family has no pins on record.
+        await openDesignFlow(page);
         await page.evaluate(() => localStorage.setItem('om.preview.bobbinPins', 'on'));
-        await designMagneticToBench(page);
-        await page.locator('[data-cy="BuildBench-MagneticBuilder-Bench-node-core"]').click();
-        await runCoreAdviser(page, { timeoutMs: 240000 });
+        await loadMasFile(page, 'tests/fixtures/buck_e16_95_13_turns.json');
+        await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas.magnetic.core.functionalDescription.shape.name), { timeout: 60000 }).toBe('E 16/8/5');
         await page.goto('/build/pins');
         await expect(page).toHaveURL(/\/(build\/pins|build|engine_loader)$/, { timeout: 60000 });
         await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/build/pins'));

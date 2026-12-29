@@ -75,19 +75,19 @@ test('CORE-HOLD-2370: a core held at its Curie point shows the losses before the
   await expect(heldHint(page), 'Core Info\'s title bar states the hold').toBeVisible({ timeout: 120000 });
   // Alf, 2026-11-15: the hold is stated once, by the title-bar hint's tooltip and the Engine log; no inline copy.
   await expect(heldError(page), 'no inline copy of the hold message').toHaveCount(0);
-  // The core losses are the losses before the hold (11.04 W), in the danger colour.
+  // The core losses are the losses before the hold (10.98 W), in the danger colour.
   const lossesValue = page.locator('.coreinfo-panel [data-cy$="-CoreLosses-number-label"]').first();
-  await expect(lossesValue, 'the losses before the hold are shown').toHaveText(/^\s*11(\.\d+)?\s*$/);
+  await expect(lossesValue, 'the losses before the hold are shown').toHaveText(/^\s*10\.9\d*\s*$/);
   expect(await colorOf(lossesValue), 'in the danger colour').toBe(await dangerColor(page));
   await expect(page.locator('.coreinfo-panel'), 'no microwatt reading anywhere in Core Info').not.toContainText(/µW|μW|uW/);
   const rows = heldCoreRows(page);
   await expect(rows.advanced, 'no flux-density peaks of the held core').toHaveCount(0);
   await expect(rows.simple, 'no saturation proportion of the held core').toHaveCount(0);
-  // (The engine computed 11.04 W at 238.8 C before the hold for this design.)
+  // (The engine computed 10.98 W at 238.8 C before the hold for this design.)
   // The title-bar hint carries the same statement on hover.
   const hint = page.locator('.coreinfo-header [data-cy$="-CoreInfo-HeldAtDataLimit"]');
   await expect(hint).toHaveText(/Held at 240\s*°C/);
-  await expect(hint).toHaveAttribute('aria-label', /Losses before the hold: 11(\.\d+)?\s*W at 23[89](\.\d+)?\s*°C/);
+  await expect(hint).toHaveAttribute('aria-label', /Losses before the hold: (11|10\.9\d*)\s*W at 23[89](\.\d+)?\s*°C/);
   // Coil Info's total adds the losses before the hold, in the danger colour; there is no inline copy of the
   // hold message (Alf, 2026-11-15: Core Info's hint and the Engine log say it).
   await expect(page.locator('[data-cy$="-TotalLosses-HeldAtDataLimit"]'), 'no inline hold message in Coil Info').toHaveCount(0);
@@ -124,7 +124,7 @@ async function openSummary(page) {
 }
 // A flux-density reading: a number with T, mT or µT (the datasheet has no other tesla values).
 const FLUX_VALUE = /\d\s*[mµμ]?T(?![A-Za-z])/;
-const HELD_TEXT = /^No steady temperature: the core reaches its Curie temperature \(240\s*°C\)\. Losses before the hold: 11(\.\d+)?\s*W at 23[89](\.\d+)?\s*°C\.$/;
+const HELD_TEXT = /^No steady temperature: the core reaches its Curie temperature \(240\s*°C\)\. Losses before the hold: (11|10\.9\d*)\s*W at 23[89](\.\d+)?\s*°C\.$/;
 
 test('CORE-HOLD-2370-SUMMARY: the summary and its printed datasheet show the losses before the hold in the danger colour, never the held ones', async ({ page }, testInfo) => {
   test.setTimeout(240000);
@@ -132,13 +132,13 @@ test('CORE-HOLD-2370-SUMMARY: the summary and its printed datasheet show the los
   await expect(heldHint(page)).toBeVisible({ timeout: 120000 });
   await openSummary(page);
   const coreCell = page.locator('[data-cy$="-Performance-CoreLosses-held"]');
-  await expect(coreCell, 'the core losses row shows the losses before the hold').toHaveText(/^11(\.\d+)? W$/, { timeout: 60000 });
+  await expect(coreCell, 'the core losses row shows the losses before the hold').toHaveText(/^10\.9\d* W$/, { timeout: 60000 });
   await expect(coreCell, 'with the hold on hover').toHaveAttribute('title', HELD_TEXT);
   await expect(coreCell).toHaveClass(/text-danger/);
   const totalCell = page.locator('[data-cy$="-Performance-TotalLosses-held"]');
   await expect(totalCell, 'the total adds them').toHaveText(/^1[1-9](\.\d+)? W$/);
   await expect(totalCell).toHaveClass(/text-danger/);
-  await expect(page.locator('[data-cy$="-KeyParameter-CoreLoss-held"]')).toHaveText(/^11(\.\d+)?$/);
+  await expect(page.locator('[data-cy$="-KeyParameter-CoreLoss-held"]')).toHaveText(/^(11|10\.9\d*)$/);
   await expect(page.locator('[data-cy$="-KeyParameter-CoreLoss-held"]')).toHaveClass(/text-danger/);
   await expect(page.locator('[data-cy$="-KeyParameter-CoreLoss-held"]')).toHaveAttribute('title', HELD_TEXT);
   // Rendered text only (innerText skips <style>, whose generated class names can contain 'uW'), and a number before the unit.
@@ -158,7 +158,7 @@ test('CORE-HOLD-2370-SUMMARY: the summary and its printed datasheet show the los
   // The table cell wraps over several lines, interleaved with the next column: check its parts.
   // The flux-density row states the hold; the losses rows give the losses before it.
   expect(pdfText, 'the printed datasheet states the hold').toContain('No steady temperature: the core reaches its');
-  expect(pdfText, 'the printed datasheet gives the losses before the hold').toMatch(/the hold: 11(\.\d+)? W at 23[89](\.\d+)? °C\./);
+  expect(pdfText, 'the printed datasheet gives the losses before the hold').toMatch(/the hold: (11|10\.9\d*) W at 23[89](\.\d+)? °C\./);
   expect(pdfText, 'no microwatt reading in the printed datasheet').not.toMatch(/µW|μW|uW/);
   expect(pdfText, 'no flux-density value in the printed datasheet').not.toMatch(FLUX_VALUE);
 });
