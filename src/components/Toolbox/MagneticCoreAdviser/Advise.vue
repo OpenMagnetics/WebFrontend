@@ -26,6 +26,11 @@ export default {
             type: Boolean,
             default: false,
         },
+        /** Shown, but not to be opened or chosen: a core found for other inputs (ABT #3860). */
+        disabled: {
+            type: Boolean,
+            default: false,
+        },
         graphType: {
             type: String,
             default: 'radar',
@@ -233,6 +238,7 @@ export default {
                     <div class="col-6">
                         <button
                             :data-cy="dataTestLabel + '-advise-' + adviseIndex + '-details-button'"
+                            :disabled="disabled"
                             class="advise-btn advise-btn-outline w-100"
                             @click="$emit('selectedMas'); $emit('openDetails')"
                         >
@@ -242,6 +248,7 @@ export default {
                     <div class="col-6">
                         <button
                             :data-cy="dataTestLabel + '-advise-' + adviseIndex + '-select-button'"
+                            :disabled="disabled"
                             class="advise-btn w-100"
                             :class="selected ? 'advise-btn-success' : 'advise-btn-primary'"
                             @click="$emit('selectedMas')"

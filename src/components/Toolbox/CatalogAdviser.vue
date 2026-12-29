@@ -188,7 +188,7 @@ export default {
         },
         // A catalogue part is another design than the account design that may be linked (ABT #3857).
         openAdvise(index) {
-            this.masStore.mas = this.catalogStore.advises[index].mas
+            this.masStore.mas = deepCopy(this.catalogStore.advises[index].mas);
             useCloudDesignStore().unlink();
         },
         viewMagnetic(index) {

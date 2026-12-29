@@ -10,6 +10,7 @@ import CoreCrossReferencer from '../components/Toolbox/CoreCrossReferencer.vue'
 import { designNameOf } from '../assets/js/designName.js'
 import { useMasStore } from '/MagneticBuilder/src/stores/mas'
 import { useAdviseCacheStore } from '../stores/adviseCache'
+import { magneticAdviseKey } from '../services/adviseKey.js'
 import { useCrossReferencerStore } from '../stores/crossReferencer'
 import { deepCopy, formatInductance, formatMagneticFluxDensity, formatPower, formatTemperature } from 'WebSharedComponents/assets/js/utils.js'
 import { resultCells, ResultQuantity } from '/MagneticBuilder/src/components/MagneticBuilder/layouts/resultsStrip.js'
@@ -74,6 +75,10 @@ export default {
                 core: coreSummary(advise.mas, true).lines[0],
                 windings: windingsSummary(advise.mas).lines.join('; '),
             }));
+        },
+        /** Whether the candidates are for these inputs and preferences: only then can one be opened (ABT #3860). */
+        candidatesCurrent() {
+            return this.designOpen && this.adviseCacheStore.masAdvisesAnswer(magneticAdviseKey(this.masStore.mas.inputs, this.$settingsStore));
         },
         /** The two compared candidates, each with the strip's cells (the numbers it was simulated with). */
         comparison() {
@@ -157,6 +162,7 @@ export default {
         },
         openInBuild(candidate) {
             this.masStore.setMas(deepCopy(candidate.mas));
+            this.adviseCacheStore.masAdvisesKeys.push(magneticAdviseKey(this.masStore.mas.inputs, this.$settingsStore));
             this.$router.push({ name: 'BuildBench' });
         },
     },
@@ -201,6 +207,7 @@ export default {
                                 </select>
                             </label>
                         </div>
+                        <p v-if="!candidatesCurrent" class="explore-note" role="status" data-cy="Explore-compare-outdated">These are for the inputs or preferences before: find candidates again to open one.</p>
                         <table class="explore-table" data-cy="Explore-compare-table">
                             <thead>
                                 <tr>
@@ -219,7 +226,7 @@ export default {
                                 <tr>
                                     <th></th>
                                     <td v-for="candidate in comparison" :key="candidate.index">
-                                        <button type="button" class="explore-btn" :data-cy="'Explore-compare-open-' + candidate.index" @click="openInBuild(candidate)">Open in Build</button>
+                                        <button type="button" class="explore-btn" :disabled="!candidatesCurrent" :data-cy="'Explore-compare-open-' + candidate.index" @click="openInBuild(candidate)">Open in Build</button>
                                     </td>
                                     <td></td>
                                 </tr>

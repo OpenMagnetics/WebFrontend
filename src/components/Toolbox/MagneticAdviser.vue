@@ -1,6 +1,7 @@
 <script setup>
 import { useMasStore } from '../../stores/mas'
 import { useAdviseCacheStore } from '../../stores/adviseCache'
+import { magneticAdviseKey } from '../../services/adviseKey.js'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 import { nextTick } from 'vue'
 import Slider from '@vueform/slider'
@@ -107,7 +108,7 @@ export default {
         if (this.kirchhoffActive && !this.run.loading && this.adviseCacheStore.noMasAdvises()) {
             this.calculateAdvises();
         }
-        // If we already have advises cached, show them as up-to-date
+        // The advises already found, current when they are for these inputs and settings (ABT #3860)
         if (!this.run.loading && !this.adviseCacheStore.noMasAdvises()) {
             // ABT #260: the advise cache is persisted — a cache written before the validity
             // filter existed may still hold INVALID (failed-validity-filter) rows. Drop them.
@@ -119,7 +120,7 @@ export default {
                     this.$userStore.magneticAdviserSelectedAdvise = cached.length > 0 ? 0 : null;
                 }
             }
-            this.run.dataUptoDate = true;
+            this.run.dataUptoDate = this.adviseCacheStore.masAdvisesAnswer(this.question());
             this.currentAdviseToShow = this.adviseCacheStore.currentMasAdvises.length - 1;
         }
         // Otherwise, don't auto-launch - let user click the button
@@ -132,6 +133,9 @@ export default {
     },
     methods: {
         secondsText,
+        question() {
+            return magneticAdviseKey(this.masStore.mas.inputs, this.$settingsStore);
+        },
         /** Explore's search runs on an engine of its own (ABT #3924): the bench keeps working, and it can be cancelled. */
         searchSignal() {
             if (!this.asStage) return null;
@@ -145,7 +149,7 @@ export default {
             this.run.currentSignRefusal = null;
 
             const signal = this.searchSignal();
-            const searchedFor = JSON.stringify(this.masStore.mas.inputs.designRequirements);
+            const searchedFor = this.question();
             // Timeout to give time to gif to load
             setTimeout(async () => {
                 try {
@@ -184,6 +188,7 @@ export default {
                         }
 
                         this.adviseCacheStore.currentMasAdvises = [];
+                        this.adviseCacheStore.masAdvisesKeys = [searchedFor];
                         buildable.forEach((datum) => {
                             this.adviseCacheStore.currentMasAdvises.push(datum);
                         })
@@ -196,11 +201,10 @@ export default {
                         }
 
                         this.run.loading = false;
-                        this.run.dataUptoDate = true;
+                        // The inputs may have changed on another page meanwhile: these are then for the ones before.
+                        this.run.dataUptoDate = this.question() === searchedFor;
                         if (this.asStage) {
                             this.run.lastSeconds = Math.round((Date.now() - this.run.startedAt) / 1000);
-                            // The requirements changed on another page meanwhile: the table says these are for the ones before.
-                            this.run.dataUptoDate = JSON.stringify(this.masStore.mas.inputs.designRequirements) === searchedFor;
                         }
 
                         // Kirchhoff 'advise' handoff: this tab exists only to run the adviser —
@@ -324,6 +328,7 @@ export default {
                         }
                     }
                 }
+                this.adviseCacheStore.masAdvisesKeys.push(this.question());
             }
             // Navigate back to magneticBuilder
             this.$stateStore.getCurrentToolState().subsection = 'magneticBuilder';
@@ -492,7 +497,7 @@ export default {
                         </button>
                         <button
                             v-if="kirchhoffActive"
-                            :disabled="run.loading || adviseCacheStore.currentMasAdvises == null || adviseCacheStore.currentMasAdvises.length == 0"
+                            :disabled="run.loading || !run.dataUptoDate || adviseCacheStore.currentMasAdvises == null || adviseCacheStore.currentMasAdvises.length == 0"
                             :data-cy="dataTestLabel + '-send-to-kirchhoff-button'"
                             class="optim-btn optim-btn-success"
                             @click="sendToKirchhoff"

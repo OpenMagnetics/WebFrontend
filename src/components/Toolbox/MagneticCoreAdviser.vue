@@ -1,6 +1,7 @@
 <script setup>
 import { useMasStore } from '../../stores/mas'
 import { useAdviseCacheStore } from '../../stores/adviseCache'
+import { adviseKey } from '../../services/adviseKey.js'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 import Slider from '@vueform/slider'
 import { removeTrailingZeroes, toTitleCase, toCamelCase, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
@@ -60,6 +61,13 @@ export default {
         }
     },
     computed: {
+        question() {
+            return adviseKey(this.masStore.mas.inputs, [this.$settingsStore.coreAdviserSettings, this.$settingsStore.adviserSettings]);
+        },
+        // Cores found for other inputs or settings are shown, but not to be chosen: that put those inputs back (ABT #3860).
+        outdated() {
+            return !this.adviseCacheStore.noCoreAdvises() && !this.adviseCacheStore.coreAdvisesAnswer(this.question);
+        },
         titledFilters() {
             const titledFilters = {};
             for (let [key, _] of Object.entries(this.$settingsStore.coreAdviserSettings.weights)) {
@@ -113,6 +121,7 @@ export default {
         async calculateAdvisedCores() {
             this.currentAdviseToShow = 0;
             this.currentSignRefusal = null;
+            const askedFor = this.question;
 
             try {
                 if (this.masStore.mas.inputs.operatingPoints.length > 0) {
@@ -148,6 +157,7 @@ export default {
                     }
 
                     this.adviseCacheStore.currentCoreAdvises = [];
+                    this.adviseCacheStore.coreAdvisesKeys = [askedFor];
                     // orderedWeights.forEach((value) => {
                     //     const topMas = this.getTopMagneticByFilter(data, value.filter);
                     //     this.adviseCacheStore.currentCoreAdvises.push(topMas);
@@ -160,7 +170,7 @@ export default {
                     })
                     this.$userStore.coreAdviserSelectedAdvise = 0;
                     if (this.adviseCacheStore.currentCoreAdvises.length > 0) {
-                        this.masStore.mas = this.adviseCacheStore.currentCoreAdvises[this.$userStore.coreAdviserSelectedAdvise].mas;
+                        this.masStore.mas = deepCopy(this.adviseCacheStore.currentCoreAdvises[this.$userStore.coreAdviserSelectedAdvise].mas);
                         this.$emit("canContinue", true);
                     }
                     else {
@@ -214,7 +224,7 @@ export default {
             }
         },
         selectedMas(index) {
-            this.masStore.mas = this.adviseCacheStore.currentCoreAdvises[index].mas;
+            this.masStore.mas = deepCopy(this.adviseCacheStore.currentCoreAdvises[index].mas);
             this.$userStore.coreAdviserSelectedAdvise = index;
             this.$emit("canContinue", true);
 
@@ -266,13 +276,15 @@ export default {
                         @inverted="calculateAdvises"
                         @outdated="currentSignRefusal = null"
                     />
-                    <div class="md:col-4 sm:col-12 m-0 p-0 mt-1" v-for="(advise, adviseIndex) in adviseCacheStore.currentCoreAdvises" :key="adviseIndex">
+                    <p v-if="outdated" class="col-12 text-white" role="status" :data-cy="dataTestLabel + '-outdated'">These cores are for the inputs or preferences before: get advised cores again to choose one.</p>
+                    <div class="md:col-4 sm:col-12 m-0 p-0 mt-1" :class="{ 'opacity-25': outdated }" v-for="(advise, adviseIndex) in adviseCacheStore.currentCoreAdvises" :key="adviseIndex">
                         <Advise
                             v-if="(Object.values(titledFilters).length > 0) && (currentAdviseToShow >= adviseIndex)"
                             :adviseIndex="adviseIndex"
                             :masData="advise.mas"
                             :scoring="advise.scoringPerFilter"
                             :selected="$userStore.coreAdviserSelectedAdvise == adviseIndex"
+                            :disabled="outdated"
                             graphType="bar"
                             @selectedMas="selectedMas(adviseIndex)"
                             @openDetails="adviseDetailsVisible = true"
