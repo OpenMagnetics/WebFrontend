@@ -275,11 +275,8 @@ export default {
         },
 
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-            
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
                 if (!result.success) {
                     this.errorMessage = result.error;
                     return;
@@ -294,9 +291,8 @@ export default {
         },
         async processAndReview() {
             await this.process();
-
-            await this.$refs.base.navigateToReview(this.$stateStore, this.masStore, "Power");
             if (this.errorMessage == "") {
+                await this.$refs.base.navigateToReview(this.$stateStore, this.masStore, "Power");
                 await this.$nextTick();
                 await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
             }
@@ -306,8 +302,8 @@ export default {
         },
         async processAndAdvise() {
             await this.process();
-            await this.$refs.base.navigateToAdvise(this.$stateStore, this.masStore, "Power");
             if (this.errorMessage == "") {
+                await this.$refs.base.navigateToAdvise(this.$stateStore, this.masStore, "Power");
                 await this.$nextTick();
                 await this.$router.push(`${import.meta.env.BASE_URL}magnetic_tool`);
             }

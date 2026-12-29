@@ -39,7 +39,7 @@ export default {
             operatingSwitchingFrequency: 100000,
             qualityFactor: 0.4,
             inductanceRatio: 5,
-            integratedResonantInductor: true,
+            integratedResonantInductor: false,
             rectifierType: 'fullBridge',
             magnetizingInductance: 825e-6,
             turnsRatio: 8.33,
@@ -145,7 +145,6 @@ export default {
       if (this.localData.overrideResonantCapacitance && this.localData.resonantCapacitance > 0) {
         aux.desiredResonantCapacitance = this.localData.resonantCapacitance;
       }
-      if (mode === 'simulation') { aux.magnetizingInductance = this.localData.magnetizingInductance; aux.turnsRatio = this.localData.turnsRatio; }
       return aux;
     },
     getCalculateFn() { return (aux) => this.taskQueueStore.calculateLlcInputs(aux); },
@@ -231,10 +230,7 @@ export default {
         },
         
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-            
-            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
             
             if (!result.success) {
                 this.errorMessage = result.error;

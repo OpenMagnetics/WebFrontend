@@ -2,7 +2,7 @@ import { recordAdviserRun } from 'WebSharedComponents/assets/js/telemetry.js'
 // Used at call time only (kirchhoffHandoff imports this store), so the import cycle is harmless.
 import { masIsBuildable } from '/src/composables/kirchhoffHandoff'
 import { defineStore } from 'pinia'
-import { waitForMkf, startSearchEngine, isWorkerMode, updateEngineSettings, queueEngineSettingsTask } from 'WebSharedComponents/assets/js/mkfRuntime'
+import { applyWindingPlacementSetting, waitForMkf, startSearchEngine, isWorkerMode, updateEngineSettings, queueEngineSettingsTask } from 'WebSharedComponents/assets/js/mkfRuntime'
 // Converter design + ngspice simulation moved from webMKF (magnetics-only now) to webKirchhoff.
 // In the converter wizard methods below, the `mkf` local is the webKirchhoff proxy (waitForKirchhoff),
 // NOT the magnetics module. Its proxy accepts the legacy per-topology function names
@@ -252,6 +252,7 @@ export const useTaskQueueStore = defineStore('taskQueue', {
             await mkf.ready;
 
             masSentry('masAutocomplete', 'Mas', mas);
+            await applyWindingPlacementSetting(mkf, mas.magnetic?.coil);
             const result = await mkf.mas_autocomplete(JSON.stringify(mas), flag, JSON.stringify(settings));
             if (result.startsWith('Exception')) {
                 setTimeout(() => { this.masAutocompleted(false, result); }, this.task_standard_response_delay);
@@ -272,6 +273,7 @@ export const useTaskQueueStore = defineStore('taskQueue', {
             await mkf.ready;
 
             masSentry('magneticAutocomplete', 'Magnetic', magnetic);
+            await applyWindingPlacementSetting(mkf, magnetic.coil);
             const result = await mkf.magnetic_autocomplete(JSON.stringify(magnetic), JSON.stringify(settings));
             if (result.startsWith('Exception')) {
                 setTimeout(() => { this.magneticAutocompleted(false, result); }, this.task_standard_response_delay);

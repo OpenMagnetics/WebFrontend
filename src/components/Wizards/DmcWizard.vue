@@ -349,10 +349,8 @@ export default {
 
         // ===== NAVIGATION =====
         async process() {
-            this.masStore.resetMas("dmc");
-            this.$stateStore.closeCoilAdvancedInfo();
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'dmc');
                 if (!result.success) {
                     this.errorMessage = result.error;
                     return;
@@ -592,6 +590,18 @@ export default {
         :textColor="$styleStore.wizard.inputTextColor"
         @update="updateErrorMessage"
       />
+      <Dimension
+        :name="'dutyCycleEmi'" :tooltip="tooltipsConverterWizards['dutyCycleEmi']" :replaceTitle="'Ripple duty cycle'" :unit="null"
+        :dataTestLabel="dataTestLabel + '-DutyCycleEmi'"
+        :min="0.01" :max="0.99"
+        v-model="localData"
+        :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
+        :valueFontSize="$styleStore.wizard.inputFontSize"
+        :labelFontSize="$styleStore.wizard.inputLabelFontSize"
+        :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
+        :textColor="$styleStore.wizard.inputTextColor"
+        @update="updateErrorMessage"
+      />
 
       <!-- Live inductance preview -->
       <div class="mt-2 p-2 rounded" :class="$styleStore.wizard.inputValueBgColor">
@@ -691,7 +701,7 @@ export default {
           mode="dm"
           :switchingFrequency="localData.switchingFrequencyEmi"
           :ripplePeakToPeak="localData.ripplePeakToPeak"
-          :dutyCycle="localData.dutyCycleEmi"
+          :dutyRatio="localData.dutyCycleEmi"
           :inductance="emiInductance"
           :capacitance="localData.filterCapacitance"
           :lineImpedance="localData.lineImpedance"

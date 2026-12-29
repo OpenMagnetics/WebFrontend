@@ -27,7 +27,7 @@ export default {
         // for full-bridge primary (HB halves it). Default Q chosen for moderate
         // selectivity (Q~1-2 typical). n picked so M_max ~ 0.9 at min Vin.
         const localData = {
-            inputVoltage: { nominal: 400, tolerance: 0.1 },
+            inputVoltage: { minimum: 360, nominal: 400, maximum: 440 },
             bridgeType: 'fullBridge',
             numberOutputs: 1,
             outputsParameters: [{ voltage: 48, power: 500 }],
@@ -120,16 +120,13 @@ export default {
             if (this.localData.designMode === 'I know the design I want') {
                 aux.driveAtSwitchingFrequency = true;
                 aux.desiredTurnsRatios = [this.localData.turnsRatio];
+                aux.desiredMagnetizingInductance = this.localData.magnetizingInductance;
             }
             if (this.localData.overrideSeriesInductance && this.localData.seriesInductance > 0) {
                 aux.desiredResonantInductance = this.localData.seriesInductance;
             }
             if (this.localData.overrideResonantCapacitance && this.localData.resonantCapacitance > 0) {
                 aux.desiredResonantCapacitance = this.localData.resonantCapacitance;
-            }
-            if (mode === 'simulation') {
-                aux.turnsRatio = this.localData.turnsRatio;
-                aux.magnetizingInductance = this.localData.magnetizingInductance;
             }
             return aux;
         },
@@ -183,9 +180,7 @@ export default {
         },
         getInsulationType() { return this.localData.insulationType; },
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
             if (!result.success) { this.errorMessage = result.error; return false; }
             this.designRequirements = this.masStore.mas.inputs.designRequirements;
             return true;

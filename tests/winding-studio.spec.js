@@ -521,6 +521,105 @@ test.describe('Winding Studio P0', () => {
     await ss(page, 'ws5-builder-secondary-left');
   });
 
+  /** Clicks Undo or Redo and waits until everything it sets off has finished. */
+  async function stepHistory(page, name) {
+    const since = await activityMark(page);
+    await page.locator(`button[title="${name}"]:visible`).first().click();
+    await waitForIdle(page, { since, label: `the ${name.toLowerCase()}`, timeout: 60000 });
+  }
+
+  const conduction = (page) => page.evaluate(() => {
+    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    return (pinia._s.get('mas').mas.magnetic.coil.sectionsDescription ?? []).filter((section) => section.type === 'conduction')
+      .map((section) => ({ winding: section.partialWindings[0].winding, x: section.coordinates[0], y: section.coordinates[1], height: section.dimensions[1] }));
+  });
+
+  const onLeg = (page) => page.evaluate(() => {
+    const { core, coil } = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas').mas.magnetic;
+    const secondary = coil.turnsDescription.filter((turn) => turn.winding === 'Secondary');
+    return {
+      windows: core.processedDescription.windingWindows.length,
+      stated: coil.functionalDescription.find((winding) => winding.name === 'Secondary').windingWindow,
+      left: secondary.length > 0 && secondary.every((turn) => turn.coordinates[0] < 0),
+    };
+  });
+
+  test('WS-33 builder: a winding on an outer leg stays there after a reload and a new core stack (ABT #3856)', async ({ page }) => {
+    test.setTimeout(240000);
+    await goToMagneticTool(page);
+    await injectMas(page, MULTICOLUMN_FIXTURE, { heal: false, mountFirst: true });
+    await openStudio(page);
+    const drop = await activityMark(page);
+    await dragChipToColumn(page, page.locator('[data-cy$="-WindingStudio-chip-Secondary"]').first(), 2);
+    await expect.poll(() => onLeg(page), { timeout: 90000 }).toEqual({ windows: 3, stated: 2, left: true });
+    await waitForIdle(page, { since: drop, label: 'the drop', timeout: 60000 });
+
+    // A new page is a new engine: nothing it was told before is left, only the design is.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForVueApp(page);
+    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config?.globalProperties?.$pinia?._s.get('magneticBuilderTaskQueue') != null, null, { timeout: 60000 });
+    await waitForIdle(page, { label: 'the builder after the reload', timeout: 60000 });
+    const stack = await activityMark(page);
+    const stacks = page.locator('[data-cy$="-NumberStacks-number-input"] input').first();
+    await stacks.click();
+    await stacks.press('Control+a');
+    await stacks.pressSequentially('2');
+    await stacks.press('Enter');
+    await waitForActionSince(page, stack, 'magneticBuilderTaskQueue.wind', { timeout: 90000 });
+    await waitForIdle(page, { since: stack, label: 'the new stack', timeout: 60000 });
+    expect(await onLeg(page)).toEqual({ windows: 3, stated: 2, left: true });
+  });
+
+  test('WS-34 builder: undo takes a drawn section back, and redo draws it again (ABT #3863)', async ({ page }) => {
+    test.setTimeout(240000);
+    await goToMagneticTool(page);
+    await injectMas(page, MULTICOLUMN_FIXTURE, { heal: false, mountFirst: true });
+    const studio = await openStudio(page);
+    const start = await conduction(page);
+    await studio.locator('[data-cy$="-WindingStudio-section-Primary section 0"]').click({ force: true });
+    const south = await studio.locator('[data-cy$="-WindingStudio-transform-s"]').boundingBox();
+    const section = await studio.locator('[data-cy$="-WindingStudio-transform-move"]').boundingBox();
+    const drawing = await activityMark(page);
+    await page.mouse.move(south.x + south.width / 2, south.y + south.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(south.x + south.width / 2, south.y + south.height / 2 - section.height * 0.2, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await conduction(page))[0].height, { timeout: 60000 }).toBeLessThan(start[0].height * 0.95);
+    await waitForIdle(page, { since: drawing, label: 'the drawing', timeout: 60000 });
+    const drawn = await conduction(page);
+
+    await stepHistory(page, 'Undo');
+    expect((await conduction(page))[0].height).toBeCloseTo(start[0].height, 6);
+    await stepHistory(page, 'Redo');
+    const again = await conduction(page);
+    expect(again[0].height).toBeCloseTo(drawn[0].height, 6);
+    expect(again[0].y).toBeCloseTo(drawn[0].y, 6);
+  });
+
+  test('WS-35 builder: undo and redo of an interleaving keep P S P S (ABT #3863)', async ({ page }) => {
+    test.setTimeout(240000);
+    await goToMagneticTool(page);
+    await injectMas(page, MULTICOLUMN_FIXTURE, { heal: false, mountFirst: true });
+    await openStudio(page);
+    const order = async () => (await conduction(page)).map((section) => section.winding[0]).join('');
+    expect(await order()).toBe('PS');
+    const interleave = async () => {
+      const since = await activityMark(page);
+      await page.evaluate(() => window.__omFindComponent('BasicCoilSelector').interleaveFromStudio({ source: 'Secondary', target: 'Primary', mode: 'interleave' }));
+      await waitForActionSince(page, since, 'magneticBuilderTaskQueue.wind', { timeout: 60000 });
+      await waitForIdle(page, { since, label: 'the interleaving', timeout: 60000 });
+    };
+    await interleave();
+    expect(await order()).toBe('PSPS');
+    await stepHistory(page, 'Undo');
+    expect(await order()).toBe('PS');
+    await stepHistory(page, 'Redo');
+    expect(await order()).toBe('PSPS');
+    // One more is one more, not twice as many.
+    await interleave();
+    expect(await order()).toBe('PSPSPS');
+  });
+
   test('WS-6 builder: dragging a section boundary re-winds with new proportions', async ({ page }) => {
     test.setTimeout(180000);
     await goToMagneticTool(page);

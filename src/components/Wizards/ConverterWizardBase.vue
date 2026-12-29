@@ -1032,7 +1032,11 @@ export default {
      * @param {Object} tqs - TaskQueueStore for calculating harmonics/processed
      * @returns {Promise<Object>} - { success: boolean, operatingPoints: Array, designRequirements: Object, error: string }
      */
-    async processWizardData(wi, tqs) {
+    /**
+     * Hands the wizard's design over to the app: the engine answers first, and only then is the open design replaced
+     * by a new one of the kind `newMas` (resetMas) (ABT #3864). When anything fails the open design stays.
+     */
+    async processWizardData(wi, tqs, newMas) {
       try {
         const freq = wi.getDefaultFrequency ? wi.getDefaultFrequency() : (wi.getFrequency ? wi.getFrequency() : 100000);
         let ops, dr;
@@ -1070,7 +1074,15 @@ export default {
         // Calculate harmonics and processed data if missing (required for masStore)
         ops = await this.processSimulatedOperatingPoints(ops, tqs);
         
-        await this.setupMasStore({ designRequirements: dr, operatingPoints: ops, topology: wi.getTopology(), isolationSides: wi.getIsolationSides(), coilGroups: wi.getCoilGroups?.() ?? [], insulationType: wi.getInsulationType?.(), wizardInstance: wi });
+        const openDesign = wi.masStore.mas;
+        wi.masStore.resetMas(newMas);
+        try {
+          await this.setupMasStore({ designRequirements: dr, operatingPoints: ops, topology: wi.getTopology(), isolationSides: wi.getIsolationSides(), coilGroups: wi.getCoilGroups?.() ?? [], insulationType: wi.getInsulationType?.(), wizardInstance: wi });
+        } catch (e) {
+          wi.masStore.mas = openDesign;
+          throw e;
+        }
+        this.$stateStore.closeCoilAdvancedInfo();
         // The design is now this wizard's, built from these inputs (ABT #2304).
         const wizardInputs = useWizardInputsStore();
         if (currentParamsKey != null) {

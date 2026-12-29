@@ -148,10 +148,8 @@ export default {
             }
         },
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
                 if (!result.success) { this.errorMessage = result.error; return; }
                 this.designRequirements = result.designRequirements;
                 this.errorMessage = "";
@@ -339,17 +337,6 @@ export default {
         :min="minimumMaximumScalePerParameter['temperature']['min']"
         :max="minimumMaximumScalePerParameter['temperature']['max']"
         :allowNegative="true" :allowZero="true"
-        v-model="localData"
-        :labelWidthProportionClass="'col-6'" :valueWidthProportionClass="'col-6'"
-        :valueFontSize="$styleStore.wizard.inputFontSize"
-        :labelFontSize="$styleStore.wizard.inputLabelFontSize"
-        :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
-        :textColor="$styleStore.wizard.inputTextColor"
-        @update="updateErrorMessage"
-      />
-      <Dimension :name="'diodeVoltageDrop'" :tooltip="tooltipsConverterWizards['diodeVoltageDrop']" :replaceTitle="'Diode forward voltage'" unit="V"
-        :dataTestLabel="dataTestLabel + '-DiodeVoltageDrop'"
-        :min="0" :max="10"
         v-model="localData"
         :labelWidthProportionClass="'col-6'" :valueWidthProportionClass="'col-6'"
         :valueFontSize="$styleStore.wizard.inputFontSize"

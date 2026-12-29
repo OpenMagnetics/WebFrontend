@@ -130,9 +130,7 @@ export default {
         async process() {
             this.updateErrorMessage();
             if (this.errorMessage) return false;
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
             if (!result.success) { this.errorMessage = result.error; return false; }
             this.designRequirements = this.masStore.mas.inputs.designRequirements;
             return true;

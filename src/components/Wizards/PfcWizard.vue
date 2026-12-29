@@ -156,15 +156,6 @@ export default {
         ...this.variantParams(),
       };
       if (this.localData.designLevel == 'I know the design I want') aux.inductance = this.localData.inductance;
-      if (mode === 'spice') {
-        const outputCurrent = this.localData.outputPower / this.localData.outputVoltage;
-        aux.operatingPoints = [{
-          outputVoltage: this.localData.outputVoltage,
-          outputCurrent,
-          switchingFrequency: this.localData.switchingFrequency,
-          ambientTemperature: this.localData.ambientTemperature,
-        }];
-      }
       return aux;
     },
     getCalculateFn() {
@@ -307,16 +298,13 @@ export default {
             this.updateErrorMessage();
             if (this.errorMessage) return null;
 
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-
             // Delegate to the shared base contract, exactly like every other
             // converter wizard (SepicWizard, BuckBoostWizard, …). The base reads
             // the single source of truth — buildParams() — for the analytical
             // fallback and the stored simulatedOperatingPoints for the common
             // path, so topologyVariant flows through one place only.
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
                 if (!result.success) {
                     this.errorMessage = result.error;
                     return null;

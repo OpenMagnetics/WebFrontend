@@ -9,10 +9,10 @@
  * waiting on the dead worker each fired later and replaced the NEW worker too. The replacement
  * also came up with no catalogues and default settings.
  *
- * The runtime source is loaded with four substitutions, all asserted so a refactor that moves
+ * The runtime source is loaded with these substitutions, all asserted so a refactor that moves
  * them fails here instead of silently testing something else: the 120 s watchdog becomes 300 ms,
  * the 600 s adviser budget becomes 1500 ms, comlink becomes a stub that hands back the fake
- * worker's API, and the import of engineErrorEnvelope.js names the real file.
+ * worker's API, and the imports of engineErrorEnvelope.js and engineCalls.js name the real files.
  *
  * The Magnetic Adviser F1 runs of DAB, PSFB, flyback, push-pull and single-switch forward came
  * back with zero magnetics because a legitimate adviser search (110-160 s on a fast desktop) ran
@@ -78,6 +78,7 @@ async function loadRuntime(testInfo) {
     source = substitute(source, "import * as Comlink from 'comlink';", 'const Comlink = { wrap: (worker) => worker.api };');
     // The copy runs from the test's output folder, so its import of a neighbour names the real file.
     source = substitute(source, "from './engineErrorEnvelope.js'", `from '${new URL('engineErrorEnvelope.js', pathToFileURL(RUNTIME)).href}'`);
+    source = substitute(source, "from './engineCalls.js'", `from '${new URL('engineCalls.js', pathToFileURL(RUNTIME)).href}'`);
     const file = testInfo.outputPath('mkfRuntime.under-test.mjs');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, source);

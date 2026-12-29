@@ -85,7 +85,7 @@ export default {
         async shareInventory() {
             this.error = "";
             try {
-                const { data } = await api.post('/inventory/share');
+                const { data } = await api.post('/inventory/share' + this.orgContextStore.orgQuery);
                 const url = `${window.location.origin}/share/i/${data.token}`;
                 let copied = false;
                 try {

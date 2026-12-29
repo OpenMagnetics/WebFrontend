@@ -28,14 +28,14 @@ export default {
     const masStore = useMasStore();
     const taskQueueStore = useTaskQueueStore();
     const localData = {
-      inputVoltage: { nominal: 400, tolerance: 0.1 },
+      inputVoltage: { minimum: 360, nominal: 400, maximum: 440 },
       outputsParameters: [{ voltage: 48, current: 20.83, turnsRatio: 4.0 }],
       switchingFrequency: 100000,
-      phaseShift: 90,
+      phaseShift: 126,
       maxPhaseShift: 144,
       efficiency: 0.97,
       seriesInductance: 0,
-      useLeakageInductance: true,
+      useLeakageInductance: false,
       rectifierType: 'fullBridge',
       magnetizingInductance: 1e-3,
       ambientTemperature: 25,
@@ -84,7 +84,6 @@ export default {
         switchingFrequency: this.localData.switchingFrequency,
         phaseShift: this.localData.phaseShift,
         efficiency: this.localData.efficiency,
-        useLeakageInductance: this.localData.useLeakageInductance,
         rectifierType: this.localData.rectifierType,
         maximumPhaseShift: this.localData.maxPhaseShift,
         operatingPoints: [this.buildOperatingPoint()],
@@ -94,6 +93,7 @@ export default {
       if (knowsDesign) {
         params.desiredTurnsRatios = [this.singleOutput().turnsRatio];
         params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
+        params.useLeakageInductance = this.localData.useLeakageInductance;
         if (this.localData.seriesInductance > 0) {
           params.seriesInductance = this.localData.seriesInductance;
         }
@@ -105,7 +105,6 @@ export default {
       return {
         outputVoltages: [output.voltage],
         outputCurrents: [output.current],
-        phaseShift: this.localData.phaseShift,
         switchingFrequency: this.localData.switchingFrequency,
         ambientTemperature: this.localData.ambientTemperature,
       };
@@ -150,10 +149,8 @@ export default {
     dismissError() { this.errorMessage = ""; this.waveformError = ""; },
 
     async process() {
-      this.masStore.resetMas("power");
-      this.$stateStore.closeCoilAdvancedInfo();
       try {
-        const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+        const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
         if (!result.success) {
           this.errorMessage = result.error;
           return false;

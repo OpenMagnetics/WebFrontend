@@ -36,13 +36,13 @@ export default {
     // SPS uses D3 only, EPS uses D1+D3, DPS uses D1+D2+D3 (symmetric
     // D1=D2 is the Huang convention), TPS uses all three independently.
     const localData = {
-      inputVoltage: { nominal: 400, tolerance: 0.1 },
+      inputVoltage: { minimum: 360, nominal: 400, maximum: 440 },
       outputsParameters: [{ voltage: 400, current: 2.5, turnsRatio: 1.0 }],
       numberOutputs: 1,
       switchingFrequency: 100000,
       efficiency: 0.97,
       seriesInductance: 0,
-      useLeakageInductance: true,
+      useLeakageInductance: false,
       magnetizingInductance: 1e-3,
       ambientTemperature: 25,
       insulationType: IsolationClass.Basic,
@@ -105,7 +105,6 @@ export default {
         inputVoltage: this.localData.inputVoltage,
         switchingFrequency: this.localData.switchingFrequency,
         efficiency: this.localData.efficiency,
-        useLeakageInductance: this.localData.useLeakageInductance,
         desiredTurnsRatios,
         operatingPoints: [this.buildOperatingPoint()],
       };
@@ -113,6 +112,7 @@ export default {
       // a fixed design value, and the field is hidden in this mode (ABT #3846).
       if (knowsDesign) {
         params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
+        params.useLeakageInductance = this.localData.useLeakageInductance;
         if (this.localData.seriesInductance > 0) {
           params.seriesInductance = this.localData.seriesInductance;
         }
@@ -204,10 +204,8 @@ export default {
     dismissError() { this.errorMessage = ""; this.waveformError = ""; },
 
     async process() {
-      this.masStore.resetMas("power");
-      this.$stateStore.closeCoilAdvancedInfo();
       try {
-        const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+        const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
         if (!result.success) {
           this.errorMessage = result.error;
           return false;

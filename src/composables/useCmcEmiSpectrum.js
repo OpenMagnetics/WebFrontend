@@ -13,7 +13,7 @@ const LIMIT_TABLES = {
         { fLo: 5e6,   fHi: 30e6,  dBLo: 60, dBHi: 60 },
     ],
     'CISPR 32 Class A': [
-        { fLo: 150e3, fHi: 500e3, dBLo: 79, dBHi: 73 },
+        { fLo: 150e3, fHi: 500e3, dBLo: 79, dBHi: 79 },
         { fLo: 500e3, fHi: 30e6,  dBLo: 73, dBHi: 73 },
     ],
     'FCC Part 15 Class B': [
@@ -22,7 +22,7 @@ const LIMIT_TABLES = {
         { fLo: 5e6,   fHi: 30e6,  dBLo: 60, dBHi: 60 },
     ],
     'FCC Part 15 Class A': [
-        { fLo: 150e3, fHi: 500e3, dBLo: 79, dBHi: 73 },
+        { fLo: 150e3, fHi: 500e3, dBLo: 79, dBHi: 79 },
         { fLo: 500e3, fHi: 30e6,  dBLo: 73, dBHi: 73 },
     ],
 };
@@ -31,35 +31,51 @@ export const EMI_F_MIN_HZ = 150e3;
 export const EMI_F_MAX_HZ = 30e6;
 const DBUV_REF = 1e-6;
 
+/** The quasi-peak limit at `fHz`; at a boundary between two ranges the lower one applies (47 CFR 15.107, CISPR 32). */
 export function cisprLimitDbuV(standard, fHz) {
-    const table = LIMIT_TABLES[standard] || LIMIT_TABLES['CISPR 32 Class B'];
-    if (fHz <= table[0].fLo) return table[0].dBLo;
-    const last = table[table.length - 1];
-    if (fHz >= last.fHi) return last.dBHi;
-    for (const seg of table) {
-        if (fHz >= seg.fLo && fHz <= seg.fHi) {
-            if (seg.dBLo === seg.dBHi) return seg.dBLo;
-            const k = Math.log10(fHz / seg.fLo) / Math.log10(seg.fHi / seg.fLo);
-            return seg.dBLo + k * (seg.dBHi - seg.dBLo);
-        }
-    }
-    for (let i = 0; i < table.length - 1; i++) {
-        if (fHz > table[i].fHi && fHz < table[i + 1].fLo) {
-            return Math.min(table[i].dBHi, table[i + 1].dBLo);
-        }
-    }
-    return last.dBHi;
+    const table = LIMIT_TABLES[standard];
+    if (table == null) throw new Error(`No conducted-emission limits for the standard '${standard}'`);
+    const f = Math.min(Math.max(fHz, table[0].fLo), table[table.length - 1].fHi);
+    const limits = table.filter((range) => f >= range.fLo && f <= range.fHi).map((range) => {
+        const k = Math.log10(f / range.fLo) / Math.log10(range.fHi / range.fLo);
+        return range.dBLo + k * (range.dBHi - range.dBLo);
+    });
+    return Math.min(...limits);
 }
 
 const sinc = (x) => (Math.abs(x) < 1e-12 ? 1.0 : Math.sin(x) / x);
 const toDbuV = (v_rms) => 20 * Math.log10(Math.max(Math.abs(v_rms), 1e-12) / DBUV_REF);
 
+/**
+ * The noise only exists at the harmonics of the switching frequency, so the verdict is taken on those. The curves are the
+ * envelope the harmonics touch, which has no gaps between them.
+ */
+function spectrumAgainstLimit({ switchingFrequency, regulatoryStandard, numPoints, harmonicVolts, envelopeVolts, attenuation }) {
+    const logMin = Math.log10(EMI_F_MIN_HZ);
+    const logMax = Math.log10(EMI_F_MAX_HZ);
+    const frequencies = Array.from({ length: numPoints }, (_, i) => 10 ** (logMin + (logMax - logMin) * i / (numPoints - 1)));
+    const source = frequencies.map((f) => toDbuV(envelopeVolts(Math.max(f / switchingFrequency, 1))));
+    const filtered = frequencies.map((f) => toDbuV(envelopeVolts(Math.max(f / switchingFrequency, 1)) / attenuation(f)));
+    const limit = frequencies.map((f) => cisprLimitDbuV(regulatoryStandard, f));
+
+    let worstMarginDb = Infinity;
+    for (let n = Math.ceil(EMI_F_MIN_HZ / switchingFrequency); n * switchingFrequency <= EMI_F_MAX_HZ; n++) {
+        const f = n * switchingFrequency;
+        worstMarginDb = Math.min(worstMarginDb, cisprLimitDbuV(regulatoryStandard, f) - toDbuV(harmonicVolts(n) / attenuation(f)));
+    }
+    return { frequencies, source, filtered, limit, passing: worstMarginDb >= 0, worstMarginDb };
+}
+
 // ======== Common-Mode helpers ========
 
-function trapezoidSpectrumVolts(f, V, d, tr, fSw) {
-    const T = 1 / fSw;
-    const n = f / fSw;
-    return 2 * V * d * Math.abs(sinc(Math.PI * n * d)) * Math.abs(sinc(Math.PI * n * tr / T));
+/** RMS of harmonic n of a 0..V trapezoid of duty d and rise time tr. */
+function trapezoidHarmonicVolts(n, V, d, tr, fSw) {
+    return Math.SQRT2 * V * d * Math.abs(sinc(Math.PI * n * d)) * Math.abs(sinc(Math.PI * n * tr * fSw));
+}
+
+/** What those harmonics stay under: 1/n, then 1/n² above 1/(π·tr). */
+function trapezoidEnvelopeVolts(n, V, d, tr, fSw) {
+    return Math.SQRT2 * V * Math.min(d, 1 / (Math.PI * n)) * Math.min(1, 1 / (Math.PI * n * tr * fSw));
 }
 
 const couplingCurrent = (V_f, f, C_p) => V_f * 2 * Math.PI * f * C_p;
@@ -73,13 +89,14 @@ function cmcAttenuationLinear(f, L, Z_meas) {
 
 // ======== Differential-Mode helpers ========
 
-function triangularCurrentSpectrumAmps(f, deltaIpp, fSw, duty) {
-    const n = f / fSw;
-    if (n < 1) return 0;
-    const d = (duty != null && duty > 0 && duty < 1) ? duty : 0.5;
-    const num = (deltaIpp / (Math.PI * Math.PI)) * (sinc(Math.PI * n * d) ** 2);
-    return num / (d * (1 - d));
+/** RMS of what the harmonics of a triangle that rises for the fraction d of the period stay under. */
+function triangleEnvelopeAmps(n, deltaIpp, d) {
+    if (!(d > 0 && d < 1)) throw new Error(`The duty cycle of the ripple must be between 0 and 1, not ${d}`);
+    return deltaIpp / (Math.SQRT2 * Math.PI ** 2 * n ** 2 * d * (1 - d));
 }
+
+/** RMS of harmonic n of that triangle. */
+const triangleHarmonicAmps = (n, deltaIpp, d) => triangleEnvelopeAmps(n, deltaIpp, d) * Math.abs(Math.sin(Math.PI * n * d));
 
 function lcAttenuationLinear(f, L, C, Z_LISN) {
     const w  = 2 * Math.PI * f;
@@ -109,38 +126,13 @@ export function computeEmiSpectrum(p) {
         : 10e-9;
     const Z_meas = lisnHalf(lineImpedance);
 
-    const logMin = Math.log10(EMI_F_MIN_HZ);
-    const logMax = Math.log10(EMI_F_MAX_HZ);
-    const frequencies = [];
-    const source   = [];
-    const filtered = [];
-    const limit    = [];
-    let passing = true;
-    let worstMarginDb = Infinity;
-
-    for (let i = 0; i < numPoints; i++) {
-        const f = 10 ** (logMin + (logMax - logMin) * i / (numPoints - 1));
-        const V_src = trapezoidSpectrumVolts(f, voltageSwing, dutyRatio, t_r, switchingFrequency);
-        const I = couplingCurrent(V_src, f, C_p);
-        const V_lisn = I * Z_meas;
-        const att = cmcAttenuationLinear(f, inductance, Z_meas);
-        const V_filt = V_lisn / att;
-
-        const dbSrc  = toDbuV(V_lisn);
-        const dbFilt = toDbuV(V_filt);
-        const dbLim  = cisprLimitDbuV(regulatoryStandard, f);
-
-        frequencies.push(f);
-        source.push(dbSrc);
-        filtered.push(dbFilt);
-        limit.push(dbLim);
-
-        const margin = dbLim - dbFilt;
-        if (margin < worstMarginDb) worstMarginDb = margin;
-        if (margin < 0) passing = false;
-    }
-
-    return { frequencies, source, filtered, limit, passing, worstMarginDb };
+    const lisnVolts = (volts, n) => couplingCurrent(volts, n * switchingFrequency, C_p) * Z_meas;
+    return spectrumAgainstLimit({
+        switchingFrequency, regulatoryStandard, numPoints,
+        harmonicVolts: (n) => lisnVolts(trapezoidHarmonicVolts(n, voltageSwing, dutyRatio, t_r, switchingFrequency), n),
+        envelopeVolts: (n) => lisnVolts(trapezoidEnvelopeVolts(n, voltageSwing, dutyRatio, t_r, switchingFrequency), n),
+        attenuation: (f) => cmcAttenuationLinear(f, inductance, Z_meas),
+    });
 }
 
 // ======== Public: DMC spectrum ========
@@ -158,39 +150,16 @@ export function computeDmcEmiSpectrum(p) {
         numPoints = 200,
     } = p;
 
-    const logMin = Math.log10(EMI_F_MIN_HZ);
-    const logMax = Math.log10(EMI_F_MAX_HZ);
-    const frequencies = [];
-    const source = [];
-    const filtered = [];
-    const limit = [];
-    let passing = true;
-    let worstMarginDb = Infinity;
-
-    for (let i = 0; i < numPoints; i++) {
-        const f = 10 ** (logMin + (logMax - logMin) * i / (numPoints - 1));
-        const I_n = triangularCurrentSpectrumAmps(f, ripplePeakToPeak, switchingFrequency, dutyCycle);
-        const V_lisn_unfiltered = I_n * lineImpedance;
-        const att = lcAttenuationLinear(f, inductance, capacitance, lineImpedance);
-        const V_lisn_filtered = V_lisn_unfiltered / Math.max(att, 1e-9);
-
-        const dbSrc  = toDbuV(V_lisn_unfiltered);
-        const dbFilt = toDbuV(V_lisn_filtered);
-        const dbLim  = cisprLimitDbuV(regulatoryStandard, f);
-
-        frequencies.push(f);
-        source.push(dbSrc);
-        filtered.push(dbFilt);
-        limit.push(dbLim);
-
-        const margin = dbLim - dbFilt;
-        if (margin < worstMarginDb) worstMarginDb = margin;
-        if (margin < 0) passing = false;
-    }
+    const spectrum = spectrumAgainstLimit({
+        switchingFrequency, regulatoryStandard, numPoints,
+        harmonicVolts: (n) => triangleHarmonicAmps(n, ripplePeakToPeak, dutyCycle) * lineImpedance,
+        envelopeVolts: (n) => triangleEnvelopeAmps(n, ripplePeakToPeak, dutyCycle) * lineImpedance,
+        attenuation: (f) => Math.max(lcAttenuationLinear(f, inductance, capacitance, lineImpedance), 1e-9),
+    });
 
     const fc = (inductance > 0 && capacitance > 0)
         ? 1 / (2 * Math.PI * Math.sqrt(inductance * capacitance))
         : null;
 
-    return { frequencies, source, filtered, limit, passing, worstMarginDb, cutoffFrequency: fc };
+    return { ...spectrum, cutoffFrequency: fc };
 }

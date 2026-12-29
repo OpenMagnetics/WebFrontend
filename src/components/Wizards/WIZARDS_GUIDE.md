@@ -628,17 +628,19 @@ still contain the raw camelCase key, not the pretty label.
 
 ### 3.8 Store interactions: MAS reset and navigation categories
 
-The first lines of every `process()` are:
+Every `process()` hands over through the base component and says which kind of design it makes:
 
 ```js
-this.masStore.resetMas("<category>");
-this.$stateStore.closeCoilAdvancedInfo();   // ← always called, never documented before
+const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, '<category>');
 ```
+
+`processWizardData` calls `masStore.resetMas('<category>')` and `closeCoilAdvancedInfo()` itself, after the engine has
+answered. Never call them in a wizard: the open design would be lost when the engine refuses the inputs (ABT #3864).
 
 The category string and the navigate-* "category" arg are coupled to which
 section opens in `magnetic_tool`:
 
-| Wizard family | `resetMas(arg)` | `navigateToReview / Advise(..., category)` |
+| Wizard family | `<category>` | `navigateToReview / Advise(..., category)` |
 |---|---|---|
 | Isolated SMPS converter (DAB, PSFB, PSHB, Flyback, …) | `"power"` | `"Power"` |
 | Common-mode choke (CMC) | `"power"` | `"CommonModeChoke"` |
@@ -1045,10 +1047,8 @@ npx playwright test tests/<your-spec>.spec.js
 8. **`buildParams` returning `undefined`** — `processWizardData` will throw
    `Wizard must implement buildParams() or buildInputs()`. Always return an
    object.
-9. **Forgetting `closeCoilAdvancedInfo()`** at the top of `process()` — the
-   right column of the advise/review page can open with stale coil details
-   from the previous run. Currently every wizard has it; keep the regression
-   guard in mind.
+9. **Navigating after a failed `process()`** — `navigateToReview` / `navigateToAdvise`
+   reset the builder's state, so call them only when the hand-over succeeded.
 10. **Mismatched `resetMas` / navigate category strings** — wrong magnetic_tool
     section opens (or none does). Copy from the closest sibling, don't invent.
 11. **Paraphrasing `'Help me with the design'` / `'I know the design I want'`** —
@@ -1208,7 +1208,7 @@ for any future converter additions.
   - [ ] `getInsulationType()` returns `null` for chokes.
   - [ ] `:waveformViewMode` + `:waveformForceUpdate` props bound on base.
   - [ ] `dataTestLabel` fanned out as `dataTestLabel + '-Field'` to every input.
-  - [ ] `process()` calls `resetMas("...")` AND `closeCoilAdvancedInfo()`.
+  - [ ] `process()` passes the design's `<category>` to `processWizardData` and calls neither `resetMas` nor `closeCoilAdvancedInfo`.
   - [ ] `processAndReview` / `processAndAdvise` use the right category string.
   - [ ] Unique HTML `id=` on every checkbox (suffix with wizard name if shared).
 - [ ] `src/views/Wizards.vue` (mount it; for multi-topology wizards, mount once
@@ -1291,7 +1291,7 @@ templates for the patterns they introduce:
   only design lever is the turns ratio). Uses MKF
   `process_current_transformer`. `iKnowMode: false` in the catalog;
   `simulated: false` (no SPICE). Wires through `Topologies.CurrentTransformer`
-  and calls `masStore.resetMas("power")` (the store accepts only
+  and hands over as `'power'` (the store accepts only
   `power|filter|dmc`; "measurement" is a UI grouping only).
 
 The plan doc (`MISSING_WIZARDS_PLAN.md` §7) lists the deferred variant

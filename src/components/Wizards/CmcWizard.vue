@@ -303,11 +303,8 @@ export default {
             }
         },
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
                 if (!result.success) {
                     this.errorMessage = result.error;
                     return;

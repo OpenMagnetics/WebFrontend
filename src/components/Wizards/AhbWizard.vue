@@ -28,14 +28,14 @@ export default {
     const masStore = useMasStore();
     const taskQueueStore = useTaskQueueStore();
     const localData = {
-      inputVoltage: { nominal: 400, tolerance: 0.1 },
+      inputVoltage: { minimum: 360, nominal: 400, maximum: 440 },
       outputVoltage: 12, outputPower: 200, switchingFrequency: 100000,
-      dutyCycle: 0.4, maximumDutyCycle: 0.7, efficiency: 0.95,
-      leakageInductance: 1e-6, useLeakageInductance: true,
+      dutyCycle: 0.3, maximumDutyCycle: 0.7, efficiency: 0.95,
+      leakageInductance: null, useLeakageInductance: false,
       rectifierType: 'centerTapped',
       magnetizingInductance: 500e-6,
       outputInductance: 0,
-      dcBlockingCapacitance: 1e-6,
+      dcBlockingCapacitance: null,   // empty: sized by the engine
       outputCapacitance: 100e-6,
       turnsRatio: 8.0, ambientTemperature: 25, insulationType: IsolationClass.Basic,
       designMode: 'Help me with the design',
@@ -71,8 +71,6 @@ export default {
         inputVoltage: this.localData.inputVoltage,
         switchingFrequency: this.localData.switchingFrequency,
         efficiency: this.localData.efficiency,
-        leakageInductance: this.localData.leakageInductance,
-        useLeakageInductance: this.localData.useLeakageInductance,
         rectifierType: this.localData.rectifierType,
         maximumDutyCycle: this.localData.maximumDutyCycle,
         operatingPoints: [{
@@ -89,18 +87,17 @@ export default {
         params.desiredTurnsRatios = [this.localData.turnsRatio];
         params.desiredMagnetizingInductance = this.localData.magnetizingInductance;
         if (this.localData.leakageInductance && this.localData.leakageInductance > 0) {
-          params.desiredLeakageInductance = this.localData.leakageInductance;
+          params.leakageInductance = this.localData.leakageInductance;
+          params.useLeakageInductance = this.localData.useLeakageInductance;
         }
         if (this.localData.outputInductance && this.localData.outputInductance > 0) {
           params.outputInductance = this.localData.outputInductance;
-          params.desiredOutputInductance = this.localData.outputInductance;
         }
         if (this.localData.dcBlockingCapacitance && this.localData.dcBlockingCapacitance > 0) {
           params.dcBlockingCapacitance = this.localData.dcBlockingCapacitance;
-          params.desiredDcBlockingCapacitance = this.localData.dcBlockingCapacitance;
         }
         if (this.localData.outputCapacitance && this.localData.outputCapacitance > 0) {
-          params.desiredOutputCapacitance = this.localData.outputCapacitance;
+          params.outputCapacitance = this.localData.outputCapacitance;
         }
       }
       return params;
@@ -108,6 +105,8 @@ export default {
     getCalculateFn() { return (aux) => this.taskQueueStore.calculateAhbInputs(aux); },
     getSimulateFn() { return (aux) => this.taskQueueStore.simulateAhbIdealWaveforms(aux); },
     getDefaultFrequency() { return this.localData.switchingFrequency; },
+    // With a typed turns ratio the engine works out the duty that reaches the output (ABT #3847).
+    solvedDutyCycle() { return this.ahbDiagnostics?.dutyCycle ?? null; },
     getTopology() { return Topology.AsymmetricHalfBridgeConverter; },
     getIsolationSides() {
       // Center-tapped: two physical secondaries (Sec_a, Sec_b) on the
@@ -151,10 +150,8 @@ export default {
     dismissError() { this.errorMessage = ""; this.waveformError = ""; },
 
     async process() {
-      this.masStore.resetMas("power");
-      this.$stateStore.closeCoilAdvancedInfo();
       try {
-        const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+        const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
         if (!result.success) {
           this.errorMessage = result.error;
           return false;
@@ -219,7 +216,8 @@ export default {
   >
     <template #conditions>
       <Dimension :name="'switchingFrequency'" :tooltip="tooltipsConverterWizards['switchingFrequency']" :replaceTitle="'Switching frequency'" unit="Hz" :min="minimumMaximumScalePerParameter['frequency']['min']" :max="minimumMaximumScalePerParameter['frequency']['max']" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-SwitchingFrequency'" />
-      <Dimension :name="'dutyCycle'" :tooltip="tooltipsConverterWizards['dutyCycle']" :replaceTitle="'Duty cycle'" :unit="null" :min="0.05" :max="0.95" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-DutyCycle'" />
+      <Dimension v-if="localData.designMode !== 'I know the design I want'" :name="'dutyCycle'" :tooltip="tooltipsConverterWizards['dutyCycle']" :replaceTitle="'Duty cycle'" :unit="null" :min="0.05" :max="0.95" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-DutyCycle'" />
+      <DimensionReadOnly v-else-if="solvedDutyCycle() != null" :name="'dutyCycleSolved'" :tooltip="tooltipsConverterWizards['dutyCycleSolved']" :replaceTitle="'Duty cycle (solved)'" :unit="null" :value="solvedDutyCycle()" :numberDecimals="3" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'bg-transparent'" :valueBgColor="'bg-transparent'" :textColor="$styleStore.wizard.inputTextColor" :dataTestLabel="dataTestLabel + '-DutyCycleSolved'" />
       <Dimension :name="'maximumDutyCycle'" :tooltip="tooltipsConverterWizards['maximumDutyCycle']" :replaceTitle="'Maximum duty cycle'" :unit="null" :min="0.1" :max="0.95" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-MaximumDutyCycle'" />
       <Dimension :name="'ambientTemperature'" :tooltip="tooltipsConverterWizards['ambientTemperature']" :replaceTitle="'Ambient temperature'" unit=" C" :min="minimumMaximumScalePerParameter['temperature']['min']" :max="minimumMaximumScalePerParameter['temperature']['max']" :allowNegative="true" :allowZero="true" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-AmbientTemperature'" />
       <Dimension :name="'efficiency'" :tooltip="tooltipsConverterWizards['efficiency']" :replaceTitle="'Efficiency'" unit="%" :visualScale="100" :min="0.5" :max="1" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-Efficiency'" />
@@ -242,9 +240,9 @@ export default {
     <template v-if="localData.designMode === 'I know the design I want'" #design-or-switch-parameters>
       <Dimension :name="'turnsRatio'" :tooltip="tooltipsConverterWizards['turnsRatio']" :replaceTitle="'Turns ratio (Np/Ns)'" :unit="null" :min="0.1" :max="100" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-TurnsRatio'" />
       <Dimension :name="'magnetizingInductance'" :tooltip="tooltipsConverterWizards['magnetizingInductance']" :replaceTitle="'Magnetizing inductance'" unit="H" :min="minimumMaximumScalePerParameter['inductance']['min']" :max="minimumMaximumScalePerParameter['inductance']['max']" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-MagnetizingInductance'" />
-      <Dimension :name="'leakageInductance'" :tooltip="tooltipsConverterWizards['leakageInductance']" :replaceTitle="'Leakage inductance'" unit="H" :min="0" :max="minimumMaximumScalePerParameter['inductance']['max']" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-LeakageInductance'" />
+      <Dimension :optional="true" :name="'leakageInductance'" :tooltip="tooltipsConverterWizards['leakageInductance']" :replaceTitle="'Leakage inductance'" unit="H" :min="0" :max="minimumMaximumScalePerParameter['inductance']['max']" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-LeakageInductance'" />
       <Dimension :name="'outputInductance'" :tooltip="tooltipsConverterWizards['outputInductance']" :replaceTitle="'Output inductance'" unit="H" :min="0" :max="minimumMaximumScalePerParameter['inductance']['max']" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-OutputInductance'" />
-      <Dimension :name="'dcBlockingCapacitance'" :tooltip="tooltipsConverterWizards['dcBlockingCapacitance']" :replaceTitle="'Clamp capacitance'" unit="F" :min="0" :max="1" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-DcBlockingCapacitance'" />
+      <Dimension :optional="true" :name="'dcBlockingCapacitance'" :tooltip="tooltipsConverterWizards['dcBlockingCapacitance']" :replaceTitle="'Clamp capacitance'" unit="F" :min="0" :max="1" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-DcBlockingCapacitance'" />
       <Dimension :name="'outputCapacitance'" :tooltip="tooltipsConverterWizards['outputCapacitance']" :replaceTitle="'Output capacitance'" unit="F" :min="0" :max="1" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-OutputCapacitance'" />
       <ElementFromList :name="'rectifierType'" :tooltip="tooltipsConverterWizards['rectifierType']" :replaceTitle="'Rectifier'" :options="rectifierOptions" :optionLabels="dropdownLabelsConverterWizards.rectifierType" :titleSameRow="true" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-RectifierType'" />
       <div class="form-check mt-2"><input class="form-check-input" type="checkbox" v-model="localData.useLeakageInductance" id="useLeakageInductanceAhb"><label class="form-check-label small" for="useLeakageInductanceAhb" :style="{ color: $styleStore.wizard.inputTextColor }">Use Leakage L</label></div>

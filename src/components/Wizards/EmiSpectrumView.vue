@@ -154,7 +154,7 @@ export default {
         },
         noteText() {
             if (this.mode === 'dm') {
-                return `Symmetric-triangle ripple source at ${this.localSwitchingFreqKHz} kHz with ΔI_pp=${this.ripplePeakToPeak.toFixed(2)} A, attenuated by 2nd-order LC into a ${this.lineImpedance} Ω LISN. ESR/ESL parasitics and self-resonance not modelled. For final verification use a certified EMI lab sweep.`;
+                return `Triangle ripple source at ${this.localSwitchingFreqKHz} kHz, rising for ${(this.dutyRatio * 100).toFixed(0)} % of the period, with ΔI_pp=${this.ripplePeakToPeak.toFixed(2)} A, attenuated by 2nd-order LC into a ${this.lineImpedance} Ω LISN. ESR/ESL parasitics and self-resonance not modelled. For final verification use a certified EMI lab sweep.`;
             }
             const tR = this.dvdt_V_ns > 0 && this.voltageSwing > 0
                 ? (this.voltageSwing / (this.dvdt_V_ns * 1e9) * 1e9).toFixed(1)

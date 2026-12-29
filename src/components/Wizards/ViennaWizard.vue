@@ -30,7 +30,7 @@ export default {
             outputPower: 10000,
             switchingFrequency: 20000,
             phaseCount: 3,
-            powerFactor: 0.99,
+            powerFactor: 1,
             currentRippleRatio: 0.25,
             efficiency: 0.97,
             ambientTemperature: 40,
@@ -132,10 +132,10 @@ export default {
             };
             if (this.localData.designMode === 'I know the design I want'
                 && this.localData.desiredBoostInductance > 0) {
-                aux.desiredBoostInductance = this.localData.desiredBoostInductance;
+                aux.desiredInductance = this.localData.desiredBoostInductance;
             } else if (this.localData.overrideBoostInductance
                 && this.localData.desiredBoostInductance > 0) {
-                aux.desiredBoostInductance = this.localData.desiredBoostInductance;
+                aux.desiredInductance = this.localData.desiredBoostInductance;
             }
             return aux;
         },
@@ -201,9 +201,7 @@ export default {
         async process() {
             this.updateErrorMessage();
             if (this.errorMessage) return false;
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
             if (!result.success) { this.errorMessage = result.error; return false; }
             this.designRequirements = this.masStore.mas.inputs.designRequirements;
             return true;

@@ -60,7 +60,8 @@ const CASES = [
   { key: 'cllc', f1: 120e3, f2: 140e3, vout: { 140e3: 340.8 } },                 // fr 120 kHz, band 80-200 kHz
   // SRC 120 kHz: 42.72 V up to Kirchhoff 737f2a6; 39.50 V from Kirchhoff 36ee490 (fa89704 rectifier node
   // capacitance, 6c23132 SRC regulates by frequency, ABT #2171): 20 % above resonance the gain now drops.
-  { key: 'src',  f1: 100e3, f2: 120e3, vout: { 120e3: 39.50 } },                 // fr 100 kHz, band 80-150 kHz
+  // 38.5 V since the wizard starts with 360-440 V, which designs another tank (ABT #3997, value approved by Alf 2026-12-29).
+  { key: 'src',  f1: 100e3, f2: 120e3, vout: { 120e3: 38.5 } },                 // fr 100 kHz, band 80-150 kHz
 ];
 
 test.describe('Resonant wizards: operating frequency by design mode (ABT #1539)', () => {

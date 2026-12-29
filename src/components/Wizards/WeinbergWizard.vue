@@ -92,7 +92,7 @@ export default {
             }
             if (this.localData.designLevel === 'I know the design I want') {
                 aux['desiredInductance'] = this.localData.inductance;
-                aux['desiredTurnsRatio'] = this.localData.turnsRatio;
+                aux['desiredTurnsRatios'] = [this.localData.turnsRatio];
             } else {
                 aux['desiredTurnsRatios'] = [this.localData.turnsRatio];
                 if (this.localData.currentOptions == 'The output current ratio') {
@@ -143,10 +143,8 @@ export default {
             }
         },
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
                 if (!result.success) { this.errorMessage = result.error; return; }
                 this.designRequirements = result.designRequirements;
                 this.errorMessage = "";

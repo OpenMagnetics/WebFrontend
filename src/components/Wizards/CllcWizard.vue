@@ -40,7 +40,7 @@ export default {
             operatingSwitchingFrequency: 120000,
             qualityFactor: 0.4,
             inductanceRatio: 5,
-            integratedResonantInductor1: true,   // primary leakage as Lr1
+            integratedResonantInductor1: false,  // discrete Lr1 by default
             integratedResonantInductor2: false,  // discrete Lr2 by default
             magnetizingInductance: 200e-6,
             // "I know the design I want" seed. With the wizard's 97% efficiency forwarded, n = 1
@@ -129,7 +129,8 @@ export default {
         integratedResonantInductor1: this.localData.integratedResonantInductor1,
         integratedResonantInductor2: this.localData.integratedResonantInductor2,
         bidirectional: this.localData.bidirectional,
-        resonantInductorRatio: this.localData.resonantInductorRatio,
+        // A typed secondary inductance states the ratio itself (n²·Lr2/Lr1).
+        resonantInductorRatio: this.localData.overrideSecondaryResonantInductance ? null : this.localData.resonantInductorRatio,
         resonantCapacitorRatio: this.localData.resonantCapacitorRatio,
         // CLLC is single-output (backend enforces this).
         operatingPoints: [{
@@ -214,10 +215,7 @@ export default {
         },
 
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
-
-            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+            const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
 
             if (!result.success) {
                 this.errorMessage = result.error;
@@ -367,7 +365,7 @@ export default {
     <template #design-or-switch-parameters>
       <Dimension :name="'qualityFactor'" :tooltip="tooltipsConverterWizards['qualityFactor']" :replaceTitle="'Quality factor'" :unit="null" :min="0.1" :max="2" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-QualityFactor'" />
       <Dimension :name="'inductanceRatio'" :tooltip="tooltipsConverterWizards['inductanceRatio']" :replaceTitle="'Inductance ratio, magnetizing to resonant'" :unit="null" :min="2" :max="20" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-InductanceRatio'" />
-      <Dimension :name="'resonantInductorRatio'" :tooltip="tooltipsConverterWizards['resonantInductorRatio']" :replaceTitle="'Inductor Ratio (a)'" :unit="null" :min="0.5" :max="2.0" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-ResonantInductorRatio'" />
+      <Dimension :name="'resonantInductorRatio'" :disabled="localData.overrideSecondaryResonantInductance" :tooltip="localData.overrideSecondaryResonantInductance ? tooltipsConverterWizards['resonantInductorRatioOverridden'] : tooltipsConverterWizards['resonantInductorRatio']" :replaceTitle="'Inductor Ratio (a)'" :unit="null" :min="0.5" :max="2.0" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-ResonantInductorRatio'" />
       <Dimension :name="'resonantCapacitorRatio'" :tooltip="tooltipsConverterWizards['resonantCapacitorRatio']" :replaceTitle="'Capacitor Ratio (b)'" :unit="null" :min="0.5" :max="2.0" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-ResonantCapacitorRatio'" />
       <template v-if="localData.designMode === 'I know the design I want'">
         <Dimension :name="'turnsRatio'" :tooltip="tooltipsConverterWizards['turnsRatio']" :replaceTitle="'Turns ratio (Np/Ns)'" :unit="null" :min="0.1" :max="100" v-model="localData" :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'" :valueFontSize="$styleStore.wizard.inputFontSize" :labelFontSize="$styleStore.wizard.inputLabelFontSize" :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor" :textColor="$styleStore.wizard.inputTextColor" @update="updateErrorMessage" :dataTestLabel="dataTestLabel + '-TurnsRatio'" />

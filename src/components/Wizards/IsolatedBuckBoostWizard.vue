@@ -43,7 +43,6 @@ export default {
         const masStore = useMasStore();
         const taskQueueStore = useTaskQueueStore();
         const designLevelOptions = ['Help me with the design', 'I know the design I want'];
-        const currentOptions = ['The on-resistance of the MOSFET', 'The maximum switch current'];
         const insulationTypes = ['no', 'basic', 'reinforced'];
         const errorMessage = "";
         var localData;
@@ -53,13 +52,13 @@ export default {
         else {
             localData = deepCopy(defaultIsolatedBuckBoostWizardInputs);
         }
-        localData["currentOptions"] = currentOptions[0];
+        // Optional: empty, the engine sizes the ripple itself.
+        localData.maximumSwitchCurrent = null;
         return {
             isolatedBuckBoostDiagnostics: null,
             masStore,
             taskQueueStore, dropdownLabelsConverterWizards,
             designLevelOptions,
-            currentOptions,
             insulationTypes,
             localData,
             errorMessage,
@@ -125,10 +124,7 @@ export default {
         if (this.converterName == "Isolated Buck") aux['desiredDeadTime'] = [this.localData.deadTime];
         aux['desiredTurnsRatios'] = this.localData.outputsParameters.map(e => e.turnsRatio);
       } else {
-        // The other option ('The on-resistance of the MOSFET') has no ripple input: the hidden
-        // currentRippleRatio it used to send would now reach Kirchhoff (kirchhoffRuntime.js) as if
-        // the user had entered it, so nothing is sent for it.
-        if (this.localData.currentOptions == 'The maximum switch current') {
+        if (this.localData.maximumSwitchCurrent != null) {
           aux['maximumSwitchCurrent'] = this.localData.maximumSwitchCurrent;
         }
       }
@@ -268,10 +264,8 @@ export default {
         },
 
         async process() {
-            this.masStore.resetMas("power");
-            this.$stateStore.closeCoilAdvancedInfo();
             try {
-                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore);
+                const result = await this.$refs.base.processWizardData(this, this.taskQueueStore, 'power');
                 if (!result.success) {
                     this.errorMessage = result.error;
                     return false;
@@ -903,30 +897,8 @@ export default {
         />
       </div>
       <div v-else>
-        <ElementFromListRadio
-          :name="'currentOptions'" :tooltip="tooltipsConverterWizards['currentOptions']" :dataTestLabel="dataTestLabel + '-MosfetInputType'"
-          :replaceTitle="''" :options="currentOptions" :titleSameRow="false"
-          v-model="localData"
-          :labelWidthProportionClass="'d-none'" :valueWidthProportionClass="'col-12'"
-          :valueFontSize="$styleStore.wizard.inputFontSize"
-          :labelFontSize="$styleStore.wizard.inputLabelFontSize"
-          :labelBgColor="'transparent'" :valueBgColor="'transparent'"
-          :textColor="$styleStore.wizard.inputTextColor"
-          @update="updateErrorMessage"
-        />
-        <Dimension v-if="localData.currentOptions == 'The on-resistance of the MOSFET'"
-          :name="'mosfetOnResistance'" :tooltip="tooltipsConverterWizards['mosfetOnResistance']" :replaceTitle="'Switch on-resistance'" unit="Ω"
-          :dataTestLabel="dataTestLabel + '-MosfetOnResistance'"
-          :min="0" :max="100"
-          v-model="localData"
-          :labelWidthProportionClass="'col-5'" :valueWidthProportionClass="'col-7'"
-          :valueFontSize="$styleStore.wizard.inputFontSize"
-          :labelFontSize="$styleStore.wizard.inputLabelFontSize"
-          :labelBgColor="'transparent'" :valueBgColor="$styleStore.wizard.inputValueBgColor"
-          :textColor="$styleStore.wizard.inputTextColor"
-          @update="updateErrorMessage"
-        />
-        <Dimension v-else
+        <Dimension
+          :optional="true"
           :name="'maximumSwitchCurrent'" :tooltip="tooltipsConverterWizards['maximumSwitchCurrent']" :replaceTitle="'Maximum switch current'" unit="A"
           :dataTestLabel="dataTestLabel + '-MaximumSwitchCurrent'"
           :min="minimumMaximumScalePerParameter['current']['min']"
