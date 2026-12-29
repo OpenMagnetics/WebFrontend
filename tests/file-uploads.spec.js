@@ -121,28 +121,19 @@ test.describe('File uploads — Circuit Simulator CSV (OperatingPoint)', () => {
   test('FU-CSV2: uploading a CSV triggers the ingestion handler', async ({ page }) => {
     await reachOperatingPoint(page);
 
-    // There can be multiple file inputs on the page (MAS, CSV, SIMBA).
-    // Filter by accept="*" + visibility context — use the last one, which in
-    // the template ordering is the CSV upload.
-    const fileInputs = page.locator('input[type="file"]');
-    const count = await fileInputs.count();
-    expect(count).toBeGreaterThan(0);
+    await page.getByText('Op. Points', { exact: true }).first().click();
+    // A loaded design opens its operating point in manual mode; the importer is one step back.
+    const upload = page.locator('#OperatingPoint-CircuitSimulator-upload-input');
+    const backToModes = page.getByRole('button', { name: /Go back to selecting mode/i });
+    await expect(upload.or(backToModes).first()).toBeAttached({ timeout: 30000 });
+    if (await upload.count() === 0) await backToModes.click();
+    await upload.setInputFiles(CSV_FIXTURE);
 
-    // Try each file input in turn; the one that accepts the CSV without
-    // throwing is our target.
-    let uploaded = false;
-    for (let i = count - 1; i >= 0; i--) {
-      try {
-        await fileInputs.nth(i).setInputFiles(CSV_FIXTURE);
-        uploaded = true;
-        break;
-      } catch { /* wrong input — try next */ }
-    }
-    expect(uploaded, 'at least one file input must accept the CSV fixture').toBe(true);
-
-    // Ingestion mounts OperatingPointCircuitSimulator (~1s); UI should reflect
-    // that either a new canvas/chart appears or the source selector flips.
-    await pause(page, 4000, 'mechanical: settle');
+    // The file was read: its columns are on the page, the shown winding with its own current and voltage (ABT #3876).
+    const columns = page.locator('.opc-card-body');
+    await expect(columns).toBeVisible({ timeout: 60000 });
+    await expect(columns).toContainText(/Current\s*I\(primary\)/);
+    await expect(columns).toContainText(/Voltage\s*V\(primary\)/);
     await ss(page, 'CSV2-uploaded');
   });
 });

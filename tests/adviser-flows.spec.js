@@ -107,19 +107,10 @@ test.describe('Adviser — Insulation Adviser (standalone)', () => {
   test('AD-INS3: result output fields present', async ({ page }) => {
     await openInsulation(page);
     await pause(page, 1500, 'mechanical: settle');
-    // Check for any of the 4 output fields (use *= for the same suffix reason
-    // explained in AD-INS2).
-    const outputs = [
-      '[data-cy*="-Clearance"]',
-      '[data-cy*="-CreepageDistance"]',
-      '[data-cy*="-WithstandVoltage"]',
-      '[data-cy*="-DistanceThroughInsulation"]',
-    ];
-    let found = 0;
-    for (const sel of outputs) {
-      if (await page.locator(sel).first().isVisible({ timeout: 2000 })) found++;
+    // All four distances of the coordination: one missing on a safety page is a failure (ABT #3876).
+    for (const field of ['Clearance', 'CreepageDistance', 'WithstandVoltage', 'DistanceThroughInsulation']) {
+      await expect(page.locator(`[data-cy*="-${field}"]`).first(), field).toBeVisible({ timeout: 30000 });
     }
-    expect(found, 'at least one insulation output field must be visible').toBeGreaterThan(0);
     await ss(page, 'INS3-outputs');
   });
   // ABT #1228: on an engine failure the four distances must not render at
