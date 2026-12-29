@@ -1,11 +1,63 @@
 import { defineStore } from 'pinia'
 import api from '../services/accountApi'
+import { reportNotice } from 'WebSharedComponents/assets/js/notices.js'
 
 // The shipped engine (MKF 0585475c + the LibraryContext fix 10bb2a3c,
 // WebLibMKF 31f268c) carries working calculate_advised_*_with_context
 // twins — 'only my inventory' is live. Verified natively (adviser-level
 // ctx regression test) and in-browser before this flip.
 export const ENGINE_HAS_CONTEXT_ADVISERS = true;
+
+// Why a part of the inventory is not in the engine (state.problems).
+export const InventoryProblem = Object.freeze({
+    RefusedByEngine: 'refusedByEngine',     // a private record the engine cannot read
+    NotInCatalogue: 'notInCatalogue',       // a catalogue reference whose name the engine does not know
+    NoLookup: 'noLookup',                   // a reference to a kind of part the engine cannot look up by name
+});
+
+// The catalogue parts the engine can look up by name, so that a reference to one can be used.
+const CATALOGUE_LOOKUPS = Object.freeze({
+    coreMaterials: (mkf, name) => mkf.get_material_data(name),
+    coreShapes: (mkf, name) => mkf.get_shape_data(name),
+    wires: (mkf, name) => mkf.get_wire_data_by_name(name),
+});
+export const REFERENCEABLE_PART_TYPES = Object.freeze(['coreShape', 'coreMaterial', 'wire']);
+
+// The engine's load_* calls do not throw: they answer how many parts the catalogue holds, or size_t(-1) when refused.
+const LOAD_REFUSED = 0xFFFFFFFF;
+
+async function loadLines(load, records) {
+    const count = await load(records.map((record) => JSON.stringify(record)).join('\n'));
+    if (count === LOAD_REFUSED || count === -1) {
+        throw new Error('the engine cannot read this part');
+    }
+}
+
+const ENGINE_LOADERS = Object.freeze({
+    coreMaterials: (mkf, records) => loadLines((lines) => mkf.load_core_materials(lines), records),
+    coreShapes: (mkf, records) => loadLines((lines) => mkf.load_core_shapes(lines), records),
+    wires: (mkf, records) => loadLines((lines) => mkf.load_wires(lines), records),
+});
+
+/** Loads `records` and returns those the engine took: all at once, and one by one when it refuses some of them. */
+async function loadRecords(records, load, refused) {
+    if (records.length === 0) return [];
+    try {
+        await load(records);
+        return records;
+    } catch (_) {
+        const taken = [];
+        for (const record of records) {
+            try {
+                await load([record]);
+                taken.push(record);
+            } catch (error) {
+                refused(record, error);
+            }
+        }
+        return taken;
+    }
+}
 
 // Account inventory (Phase 2): the user's approved-parts list, fetched from
 // the backend and fed to the WASM engine. Two integration modes, selected by
@@ -25,7 +77,10 @@ export const useInventoryStore = defineStore("inventory", {
             context: null,
             catalogRefs: null,
             fetchedAt: null,
+            // Why the inventory is not in the engine at all, or null.
             lastError: null,
+            // The parts of it that are not: [{ kind: InventoryProblem, partType, name, message }].
+            problems: [],
             // True only after library_context_load succeeded in the RUNNING
             // engine. The 'only'-scope adviser routes refuse to run without it
             // (an unloaded context would silently behave like the full catalog).
@@ -65,24 +120,26 @@ export const useInventoryStore = defineStore("inventory", {
             this.lastError = null;
             return data;
         },
+        // A part that stays out of the engine: listed in My inventory and in the Engine log.
+        addProblem(kind, partType, name, message) {
+            if (this.problems.some((problem) => problem.kind === kind && problem.partType === partType && problem.name === name)) {
+                return;
+            }
+            this.problems.push({ kind, partType, name, message });
+            reportNotice('WARNING', 'My inventory', `${name}: ${message}`);
+        },
+        refusedBy(partType) {
+            return (record, error) => this.addProblem(InventoryProblem.RefusedByEngine, partType, String(record?.name ?? 'a part without a name'), error?.message ?? String(error));
+        },
         // Merge-inject private parts into the running engine databases, the
-        // customParts.reinject pattern. Safe to call on every engine init.
+        // customParts.reinject pattern. Safe to call on every engine init. A
+        // record the engine refuses stays out and is reported; the others go in.
         async injectMerge(mkf) {
             if (this.context == null) {
                 return;
             }
-            const ndjson = (key) => (this.context[key] || []).map((r) => JSON.stringify(r)).join('\n');
-            const materials = ndjson('coreMaterials');
-            const shapes = ndjson('coreShapes');
-            const wires = ndjson('wires');
-            if (materials.length > 0) {
-                await mkf.load_core_materials(materials);
-            }
-            if (shapes.length > 0) {
-                await mkf.load_core_shapes(shapes);
-            }
-            if (wires.length > 0) {
-                await mkf.load_wires(wires);
+            for (const [partType, load] of Object.entries(ENGINE_LOADERS)) {
+                await loadRecords(this.context[partType] || [], (records) => load(mkf, records), this.refusedBy(partType));
             }
             // Cores/bobbins intentionally not merge-injected (same policy as
             // customParts): a core is usable by assembling shape+material, and
@@ -91,7 +148,7 @@ export const useInventoryStore = defineStore("inventory", {
         },
         // Build and load the engine LibraryContext for 'only' scope. Catalog
         // references are resolved to full records through the engine's
-        // by-name getters; unresolvable refs are surfaced loudly.
+        // by-name getters; those that cannot be are reported.
         async loadEngineContext(mkf) {
             if (this.context == null) {
                 throw new Error("inventory.loadEngineContext: no inventory fetched");
@@ -100,34 +157,36 @@ export const useInventoryStore = defineStore("inventory", {
             for (const [key, records] of Object.entries(this.context)) {
                 payload[key] = [...records];
             }
-            const resolvers = {
-                coreMaterials: (name) => mkf.get_material_data(name),
-                coreShapes: (name) => mkf.get_shape_data(name),
-                wires: (name) => mkf.get_wire_data_by_name(name),
-            };
-            const unresolved = [];
             for (const [key, names] of Object.entries(this.catalogRefs || {})) {
                 for (const name of names) {
-                    const resolver = resolvers[key];
-                    if (resolver == null) {
-                        unresolved.push(`${key}/${name} (no by-name getter exported for this type yet)`);
+                    const lookUp = CATALOGUE_LOOKUPS[key];
+                    if (lookUp == null) {
+                        this.addProblem(InventoryProblem.NoLookup, key, name, 'catalogue parts of this kind cannot be used by name yet: import the part itself');
                         continue;
                     }
-                    const result = await resolver(name);
+                    const result = await lookUp(mkf, name);
                     if (typeof result === 'string' && result.startsWith('Exception')) {
-                        unresolved.push(`${key}/${name}: ${result}`);
+                        this.addProblem(InventoryProblem.NotInCatalogue, key, name, 'the catalogue has no part with this name');
                         continue;
                     }
                     payload[key] = payload[key] || [];
                     payload[key].push(typeof result === 'string' ? JSON.parse(result) : result);
                 }
             }
-            if (unresolved.length > 0) {
-                this.lastError = `Some catalog references could not be resolved: ${unresolved.join('; ')}`;
-                console.error('[inventory] ' + this.lastError);
+            await mkf.library_context_clear();
+            const usable = {};
+            for (const [key, records] of Object.entries(payload)) {
+                const taken = await loadRecords(records, (some) => mkf.library_context_load(JSON.stringify({ [key]: some }), 'replace'), this.refusedBy(key));
+                if (taken.length > 0) {
+                    usable[key] = taken;
+                }
             }
-            await mkf.library_context_load(JSON.stringify(payload), 'replace');
-            this.engineContextLoaded = true;
+            // An engine without a context searches the public catalogue, so nothing usable is a failure (ABT #3850).
+            if (Object.keys(usable).length === 0) {
+                await mkf.library_context_clear();
+                throw new Error('it holds no part the advisers can use');
+            }
+            await mkf.library_context_load(JSON.stringify(usable), 'replace');
         },
         // One entry point for the app: bring the engine in line with the
         // current scope. Called after engine init and on scope changes.
@@ -139,17 +198,24 @@ export const useInventoryStore = defineStore("inventory", {
             if (this.scope === 'public') {
                 return;
             }
-            if (this.context == null) {
-                await this.fetchContext();
-            }
-            if (this.scope === 'merge') {
-                await this.injectMerge(mkf);
-            }
-            else if (this.scope === 'only') {
+            this.problems = [];
+            try {
+                if (this.context == null) {
+                    await this.fetchContext();
+                }
                 // 'only' also merge-injects so selectors can show the parts;
                 // the restriction itself is enforced per adviser call.
                 await this.injectMerge(mkf);
-                await this.loadEngineContext(mkf);
+                if (this.scope === 'only') {
+                    await this.loadEngineContext(mkf);
+                    this.engineContextLoaded = true;
+                }
+                this.lastError = null;
+            } catch (error) {
+                this.engineContextLoaded = false;
+                this.lastError = error?.message ?? String(error);
+                reportNotice('ERROR', 'My inventory', `Your inventory is not in the engine: ${this.lastError}`);
+                throw error;
             }
         },
         reset() {
@@ -158,6 +224,7 @@ export const useInventoryStore = defineStore("inventory", {
             this.catalogRefs = null;
             this.fetchedAt = null;
             this.lastError = null;
+            this.problems = [];
             this.engineContextLoaded = false;
         },
     },

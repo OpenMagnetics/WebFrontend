@@ -2,7 +2,7 @@
 import Header from '../components/Header.vue'
 import Footer from '../components/Footer.vue'
 import { useAuthStore } from '../stores/auth'
-import { useInventoryStore, ENGINE_HAS_CONTEXT_ADVISERS } from '../stores/inventory'
+import { useInventoryStore, ENGINE_HAS_CONTEXT_ADVISERS, REFERENCEABLE_PART_TYPES } from '../stores/inventory'
 import api from '../services/accountApi'
 import OrgSelector from '../components/User/OrgSelector.vue'
 import { useOrgContextStore } from '../stores/orgContext'
@@ -68,6 +68,10 @@ export default {
         },
         async addCatalogRef() {
             this.error = "";
+            if (!REFERENCEABLE_PART_TYPES.includes(this.refType)) {
+                this.error = `A catalogue ${TYPE_LABELS[this.refType].toLowerCase()} cannot be added by name yet, because the advisers could not use it: import the part itself, or add its shape and material.`;
+                return;
+            }
             try {
                 await api.post('/inventory' + this.orgContextStore.orgQuery, {
                     part_type: this.refType, source: 'catalog', catalog_ref: this.refName.trim(),
@@ -223,6 +227,16 @@ export default {
                            @keyup.enter="refName.trim() && addCatalogRef()" />
                     <button :disabled="refName.trim() === ''" class="p-button p-button-primary" data-cy="MyInventory-ref-add" @click="addCatalogRef">Add</button>
                 </div>
+            </div>
+
+            <div v-if="inventoryStore.scope !== 'public' && inventoryStore.lastError != null" data-cy="MyInventory-not-in-engine" class="alert alert-warning py-2">
+                Your inventory is not in the engine: {{ inventoryStore.lastError }}.
+            </div>
+            <div v-if="inventoryStore.problems.length > 0" data-cy="MyInventory-problems" class="alert alert-warning py-2">
+                The advisers do not use these parts:
+                <ul class="mb-0">
+                    <li v-for="problem in inventoryStore.problems" :key="problem.partType + problem.name">{{ problem.name }}: {{ problem.message }}</li>
+                </ul>
             </div>
 
             <div v-if="error" data-cy="MyInventory-error" class="alert alert-warning py-2">{{ error }}</div>

@@ -20,6 +20,7 @@ import { unitSystem } from 'WebSharedComponents/assets/js/units.js'
 import { loadPartsIntoEngine } from '/src/assets/js/engineParts.js'
 import { useEngineDiagnosticsStore } from '/src/stores/engineDiagnostics'
 import { useInventoryStore, ENGINE_HAS_CONTEXT_ADVISERS } from '../stores/inventory'
+import { requireInventoryInEngine } from '/MagneticBuilder/src/stores/inventoryInEngine.js'
 import { requireAdviserExcitations, requireCoreAdviseMode } from 'WebSharedComponents/assets/js/adviserInputs.js'
 
 // MAS sentry. Validates an outgoing payload against the generated MAS schema
@@ -394,12 +395,7 @@ export const useTaskQueueStore = defineStore('taskQueue', {
                 if (!ENGINE_HAS_CONTEXT_ADVISERS) {
                     throw new Error("Inventory-only advising needs the next engine update (gate in inventory.js)");
                 }
-                if (!inventoryStore.engineContextLoaded) {
-                    // Never advise from the full catalog while claiming 'only my
-                    // inventory' — if the context failed to load at engine init,
-                    // fail loudly instead.
-                    throw new Error("Adviser scope is 'only my inventory' but your inventory could not be loaded into the engine — sign in again or reload the page (see console for the original error).");
-                }
+                await requireInventoryInEngine(mkf);
                 result = await this.withPreferredWireStandard(mkf, () => mkf.calculate_advised_cores_with_context(
                     JSON.stringify(inputs), JSON.stringify(weights), count, modeString, '{}', true));
             } else {
@@ -470,14 +466,13 @@ export const useTaskQueueStore = defineStore('taskQueue', {
                 if (!ENGINE_HAS_CONTEXT_ADVISERS) {
                     throw new Error("Inventory-only advising needs the next engine update (gate in inventory.js)");
                 }
-                if (!inventoryStore.engineContextLoaded) {
-                    throw new Error("Adviser scope is 'only my inventory' but your inventory could not be loaded into the engine — sign in again or reload the page (see console for the original error).");
-                }
             }
-            const search = (engine) => onlyInventory
-                ? engine.calculate_advised_magnetics_with_context(
+            const search = async (engine) => {
+                if (onlyInventory) await requireInventoryInEngine(engine);
+                return onlyInventory ? engine.calculate_advised_magnetics_with_context(
                     JSON.stringify(inputs), JSON.stringify(transformedWeights), count, modeString, '{}', true)
                 : engine.calculate_advised_magnetics(JSON.stringify(inputs), JSON.stringify(transformedWeights), count, modeString);
+            };
             const result = signal == null
                 ? await this.withPreferredWireStandard(mkf, () => search(mkf))
                 : await this.onSearchEngine(search, signal);
