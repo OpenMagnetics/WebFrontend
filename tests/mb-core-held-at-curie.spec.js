@@ -124,6 +124,16 @@ async function openSummary(page) {
 }
 // A flux-density reading: a number with T, mT or µT (the datasheet has no other tesla values).
 const FLUX_VALUE = /\d\s*[mµμ]?T(?![A-Za-z])/;
+// The datasheet's schematic labels each winding with its turns, "Primary, 8 T": turns, not tesla. Only the design's
+// own labels are taken out, so any other number before a T is still read as a flux density.
+async function withoutTurnsLabels(page, text) {
+  const labels = await page.evaluate(() => {
+    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    return pinia._s.get('mas').mas.magnetic.coil.functionalDescription.map((winding) => `${winding.name}, ${winding.numberTurns} T`);
+  });
+  expect(labels.length, 'the design has windings').toBeGreaterThan(0);
+  return labels.reduce((rest, label) => rest.replaceAll(label, ''), text);
+}
 const HELD_TEXT = /^No steady temperature: the core reaches its Curie temperature \(240\s*°C\)\. Losses before the hold: (11|10\.9\d*)\s*W at 23[89](\.\d+)?\s*°C\.$/;
 
 test('CORE-HOLD-2370-SUMMARY: the summary and its printed datasheet show the losses before the hold in the danger colour, never the held ones', async ({ page }, testInfo) => {
@@ -147,7 +157,15 @@ test('CORE-HOLD-2370-SUMMARY: the summary and its printed datasheet show the los
   // The flux density of the held core (paramagnetic, ~100x low) is not shown either.
   await expect(page.locator('[data-cy$="-KeyParameter-PeakB-held"]')).toHaveText('No steady temperature');
   await expect(page.locator('[data-cy$="-ElectricalSpecs-PeakB-held"]')).toHaveText(HELD_TEXT);
-  await expect(page.locator('.datasheet-container'), 'no flux-density value anywhere in the datasheet').not.toContainText(FLUX_VALUE);
+  // Text by text with a space between: run together, "95 mT" before a word would not read as a flux density.
+  const pageText = await page.locator('.datasheet-container').evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) { if (!walker.currentNode.parentElement.closest('style, script')) texts.push(walker.currentNode.data.trim()); }
+    return texts.join(' ');
+  });
+  const allText = await withoutTurnsLabels(page, pageText);
+  expect(allText, 'no flux-density value anywhere in the datasheet').not.toMatch(FLUX_VALUE);
   // The PDF is the browser's print of this page (Print / Save PDF): render it and read its text.
   await page.emulateMedia({ media: 'print' });
   await expect(coreCell).toBeVisible();
@@ -160,7 +178,7 @@ test('CORE-HOLD-2370-SUMMARY: the summary and its printed datasheet show the los
   expect(pdfText, 'the printed datasheet states the hold').toContain('No steady temperature: the core reaches its');
   expect(pdfText, 'the printed datasheet gives the losses before the hold').toMatch(/the hold: (11|10\.9\d*) W at 23[89](\.\d+)? °C\./);
   expect(pdfText, 'no microwatt reading in the printed datasheet').not.toMatch(/µW|μW|uW/);
-  expect(pdfText, 'no flux-density value in the printed datasheet').not.toMatch(FLUX_VALUE);
+  expect(await withoutTurnsLabels(page, pdfText), 'no flux-density value in the printed datasheet').not.toMatch(FLUX_VALUE);
 });
 
 test('CORE-HOLD-2370-SUMMARY-4T: with 4 turns the summary shows the core and total losses', async ({ page }, testInfo) => {
