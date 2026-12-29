@@ -51,9 +51,8 @@ const makeAux = (numPeriods = 2, numSteady = 50) => ({
     switchingFrequency: 100000,
     ambientTemperature: 25,
   }],
-  // simulate_src_ideal_waveforms extras (SrcWizard.buildParams 'simulation'):
-  turnsRatio: 8.33,
-  magnetizingInductance: 1e-3,
+  // "Help me with the design": the engine sizes the turns ratio and the magnetizing inductance. (The 8.33 and 1 mH that
+  // stood here under names no engine read were dropped, Alf 2026-12-29; SRC-UI-8 covers "I know the design I want".)
   numberOfPeriods: numPeriods,
   numberOfSteadyStatePeriods: numSteady,
 });
@@ -197,7 +196,8 @@ test.describe('SRC wizard — analytical vs simulated', () => {
     await openWizard(page, SRC_CY);
     const { simulated } = await runBothPaths(page, makeAux());
     const op = firstOp(simulated);
-    const N = 8.33;
+    // The ratio the engine sized (7.14 for this request).
+    const N = simulated.designRequirements.turnsRatios[0].nominal;
     const pk = (arr) => Math.max(...arr.map(Math.abs));
 
     const iPri = op.excitationsPerWinding[0]?.current?.waveform?.data ?? [];
@@ -218,6 +218,19 @@ test.describe('SRC wizard — analytical vs simulated', () => {
     const ratio = pkSec / pkPri;
     expect(ratio).toBeGreaterThan(N * 0.5);
     expect(ratio).toBeLessThan(N * 1.5);
+  });
+
+  test('SRC-UI-8: "I know the design" — the typed turns ratio and inductance are the ones built', async ({ page }) => {
+    await openWizard(page, SRC_CY);
+    // As SrcWizard.buildParams sends them in this mode; the output voltage is then a result, not a target.
+    const { analytical, simulated } = await runBothPaths(page, {
+      ...makeAux(), driveAtSwitchingFrequency: true, desiredTurnsRatios: [8.33], desiredMagnetizingInductance: 1e-3,
+    });
+    for (const result of [analytical, simulated]) {
+      const { turnsRatios, magnetizingInductance } = result.designRequirements;
+      expect(turnsRatios.map((ratio) => ratio.nominal)).toEqual([8.33]);
+      expect(magnetizingInductance.nominal ?? magnetizingInductance.minimum).toBeCloseTo(1e-3, 9);
+    }
   });
 
   test('SRC-UI-7: wizard renders canvases after Analytical click (UI smoke)', async ({ page }) => {
