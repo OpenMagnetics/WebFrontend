@@ -957,6 +957,37 @@ test.describe('Build bench', () => {
         await expect(page.locator(`[data-cy="${MB}-Bench-Next"]`)).not.toContainText('refused');
     });
 
+    test('BENCH-43: a wound design opened on the bench is drawn first, and each result is computed once', async ({ page }) => {
+        // ABT #4339: the page asked for the same simulation up to three times as it opened, and drew the coil after them.
+        // Simulations are held back 4 s here, so every reason to ask comes up before the first one has answered.
+        test.setTimeout(240000);
+        await page.addInitScript(() => {
+            window.__engineCalls = [];
+            const post = Worker.prototype.postMessage;
+            Worker.prototype.postMessage = function (message, ...rest) {
+                const method = message?.path?.at(-1) === 'callMethod' ? message.argumentList[0].value : null;
+                if (method != null) window.__engineCalls.push({ method, args: JSON.stringify(message.argumentList.slice(1)) });
+                if (method === 'simulate') setTimeout(() => post.call(this, message, ...rest), 4000);
+                else post.call(this, message, ...rest);
+            };
+        });
+        await buckDesignInBuilder(page);
+        await page.waitForFunction(() => window.__engineCalls.some((call) => call.method === 'simulate'), null, { timeout: 60000 });
+        await switchDesignFlow(page);
+        const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await page.evaluate(() => { window.__engineCalls = []; });
+        await page.reload();
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await expect(page.locator(`[data-cy="${MB}-Bench-drawing-basic"] svg`).first()).toBeVisible({ timeout: 60000 });
+        const calls = await page.evaluate(() => window.__engineCalls);
+        const order = calls.map((call) => call.method).filter((method) => ['plot_turns', 'plot_magnetic', 'simulate'].includes(method));
+        expect(order[0], order.join(', ')).not.toBe('simulate');
+        const simulations = calls.filter((call) => call.method === 'simulate').map((call) => call.args);
+        expect(simulations.length).toBeGreaterThan(0);
+        expect(simulations.length, 'the same simulation asked for again').toBe(new Set(simulations).size);
+    });
+
     test('BENCH-10: with no design open, the bench leads to the converters of Specify', async ({ page }) => {
         await page.goto('/');
         await switchDesignFlow(page);
