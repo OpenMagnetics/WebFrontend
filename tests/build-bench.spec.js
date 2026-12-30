@@ -901,6 +901,62 @@ test.describe('Build bench', () => {
         await expect(next).not.toContainText('refused');
     });
 
+    // ABT #4322: a call that ran out of time was shown as "The engine refused this coil", and nothing was drawn again.
+    // The next call of `method` is held back from the worker, so the real 120 s limit stops it and restarts the engine.
+    const holdNextCall = async (page) => {
+        await page.addInitScript(() => {
+            window.__holdCall = null;
+            window.__heldCalls = [];
+            const post = Worker.prototype.postMessage;
+            Worker.prototype.postMessage = function (message, ...rest) {
+                const method = message?.path?.at(-1) === 'callMethod' ? message.argumentList[0].value : null;
+                if (window.__holdCall != null && window.__holdCall.includes(method)) {
+                    window.__heldCalls.push(method);
+                    window.__holdCall = null;
+                    return undefined;
+                }
+                return post.call(this, message, ...rest);
+            };
+        });
+        await page.clock.install();
+        await openWizardInSpecify(page, getWizard('buck'));
+        await designMagneticToBench(page);
+        await adviseOnBench(page);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Next"]`)).toContainText('Every part is set', { timeout: 60000 });
+        return async (methods) => {
+            await page.evaluate((held) => { window.__holdCall = held; }, methods);
+            await page.evaluate(() => {
+                const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+                const winding = pinia._s.get('mas').mas.magnetic.coil.functionalDescription[0];
+                winding.numberTurns += 1;
+                pinia._s.get('magneticBuilderTaskQueue').numberTurnsUpdated(true, winding.numberTurns);
+            });
+            await page.waitForFunction(() => window.__heldCalls.length === 1, null, { timeout: 60000 });
+            await page.clock.fastForward('02:01');
+        };
+    };
+
+    test('BENCH-41: a simulation the engine never finished is said as stopped, and the coil is drawn all the same', async ({ page }) => {
+        test.setTimeout(400000);
+        const hold = await holdNextCall(page);
+        await hold(['simulate']);
+        const next = page.locator(`[data-cy="${MB}-Bench-Next"]`);
+        await expect(page.locator(`[data-cy="${MB}-Bench-Results-refused"]`)).toContainText('the simulation was stopped before it finished', { timeout: 60000 });
+        await expect(next).toContainText('The simulation was stopped before it finished');
+        await expect(page.locator(`[data-cy="${MB}-Bench-drawing-basic"] svg`).first()).toBeVisible({ timeout: 60000 });
+        await expect(page.locator(`[data-cy="${MB}-Bench-refused"]`)).toHaveCount(0, { timeout: 60000 });
+    });
+
+    test('BENCH-42: a drawing the engine never finished is said as stopped, not as a coil it refused', async ({ page }) => {
+        test.setTimeout(400000);
+        const hold = await holdNextCall(page);
+        await hold(['plot_turns', 'plot_magnetic']);
+        const refused = page.locator(`[data-cy="${MB}-Bench-refused"]`);
+        await expect(refused).toContainText('Drawing this coil was stopped after 120 s without finishing', { timeout: 60000 });
+        await expect(refused).not.toContainText('refused');
+        await expect(page.locator(`[data-cy="${MB}-Bench-Next"]`)).not.toContainText('refused');
+    });
+
     test('BENCH-10: with no design open, the bench leads to the converters of Specify', async ({ page }) => {
         await page.goto('/');
         await switchDesignFlow(page);
