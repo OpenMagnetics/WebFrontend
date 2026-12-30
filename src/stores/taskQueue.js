@@ -998,6 +998,12 @@ export const useTaskQueueStore = defineStore('taskQueue', {
 
             masSentry('exportMagneticAsSubcircuit', 'Magnetic', magnetic);
             const result = await mkf.export_magnetic_as_subcircuit(JSON.stringify(magnetic), temperature, format, extra);
+            // The engine answers a refusal as text: saved as the model, the user got a .cir holding an error (ABT #3257).
+            if (typeof result !== 'string' || result.startsWith('Exception') || result.trim() === '') {
+                const reason = typeof result === 'string' && result.startsWith('Exception') ? result : `MKF returned no ${format} subcircuit`;
+                setTimeout(() => { this.magneticExportedAsSubcircuit(false, reason); }, this.task_standard_response_delay);
+                throw new Error(reason);
+            }
             setTimeout(() => { this.magneticExportedAsSubcircuit(true, result); }, this.task_standard_response_delay);
             return result;
         },

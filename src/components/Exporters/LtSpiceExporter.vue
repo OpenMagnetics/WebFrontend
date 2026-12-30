@@ -1,11 +1,13 @@
 <script setup>
-import { clean, download, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
+import { circuitExport } from './circuitExport.js'
+import ExportFailure from './ExportFailure.vue'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 
 </script>
 <script>
 
 export default {
+    mixins: [circuitExport],
     props: {
         // The button's text where the page already says what the file is (Release).
         label: { type: String, default: null },
@@ -31,61 +33,20 @@ export default {
         },
     },
     data() {
-        const taskQueueStore = useTaskQueueStore();
-        const exported = false;
-
-        return {
-            taskQueueStore,
-            exported,
-        }
-    },
-    computed: {
+        return { taskQueueStore: useTaskQueueStore() };
     },
     methods: {
-        async onClick() {
-            // The export can take several seconds: the button stays disabled, with a spinner,
-            // until the file has been produced (ABT #2582).
-            this.exported = true
-            try {
+        onClick() {
+            return this.exportCircuit(async () => {
+                const { magnetic, fileName } = this.circuitMagnetic();
+                const type = "text/csv; charset=utf-8";
                 if (this.isSymbol) {
-                    await this.createLtSpiceSymbol();
+                    const content = await this.taskQueueStore.exportMagneticAsSymbol(magnetic, "LtSpice", "");
+                    return { content, fileName: fileName + ".asy", type };
                 }
-                else {
-                    await this.createLtSpiceSubcircuit();
-                }
-            } finally {
-                this.exported = false
-            }
-        },
-        async createLtSpiceSubcircuit() {
-            try {
-                const magnetic = deepCopy(this.magnetic);
-                magnetic.manufacturerInfo.reference = magnetic.manufacturerInfo.reference.replaceAll(" ", "_").replaceAll("-", "_").replaceAll(".", "_").replaceAll(",", "_").replaceAll(":", "_").replaceAll("___", "_").replaceAll("__", "_");
-                var subcircuit = await this.taskQueueStore.exportMagneticAsSubcircuit(magnetic, this.temperature, "LtSpice", "");
-                var blob = new Blob([subcircuit], {
-                    type: 'text/csv; charset=utf-8'
-                });
-                const filename = magnetic.manufacturerInfo.reference;
-                download(blob, filename + ".cir", "text/csv; charset=utf-8");
-
-            } catch (error) {
-                console.error(error);
-            }
-        },
-        async createLtSpiceSymbol() {
-            try {
-                const magnetic = deepCopy(this.magnetic);
-                magnetic.manufacturerInfo.reference = magnetic.manufacturerInfo.reference.replaceAll(" ", "_").replaceAll("-", "_").replaceAll(".", "_").replaceAll(",", "_").replaceAll(":", "_").replaceAll("___", "_").replaceAll("__", "_");
-                var subcircuit = await this.taskQueueStore.exportMagneticAsSymbol(magnetic, "LtSpice", "");
-                var blob = new Blob([subcircuit], {
-                    type: 'text/csv; charset=utf-8'
-                });
-                const filename = magnetic.manufacturerInfo.reference;
-                download(blob, filename + ".asy", "text/csv; charset=utf-8");
-
-            } catch (error) {
-                console.error(error);
-            }
+                const content = await this.taskQueueStore.exportMagneticAsSubcircuit(magnetic, this.temperature, "LtSpice", "");
+                return { content, fileName: fileName + ".cir", type };
+            });
         },
     }
 }
@@ -104,5 +65,6 @@ export default {
             <i v-if="exported" class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>
             {{ label ?? (isSymbol? 'Download magnetic symbol for LtSpice' : 'Download magnetic subcircuit for LtSpice') }}
         </button>
+        <ExportFailure :message="exportError" :detail="exportErrorDetail" :dataTestLabel="dataTestLabel" />
     </div>
 </template>

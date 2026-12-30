@@ -1,11 +1,13 @@
 <script setup>
-import { clean, download } from 'WebSharedComponents/assets/js/utils.js'
+import { circuitExport } from './circuitExport.js'
+import ExportFailure from './ExportFailure.vue'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 
 </script>
 <script>
 
 export default {
+    mixins: [circuitExport],
     props: {
         // The button's text where the page already says what the file is (Release).
         label: { type: String, default: null },
@@ -31,69 +33,30 @@ export default {
         },
     },
     data() {
-        const taskQueueStore = useTaskQueueStore();
-        const exported = false;
-
-        return {
-            taskQueueStore,
-            exported,
-        }
-    },
-    computed: {
+        return { taskQueueStore: useTaskQueueStore() };
     },
     methods: {
-        readSimbaFile(event) {
-            const fr = new FileReader();
-
-            const name = this.$refs['simbaFileReader'].files.item(0).name
-            fr.readAsText(this.$refs['simbaFileReader'].files.item(0));
-
-
-            fr.onload = async e => {
-                const jsimba = e.target.result
-
-                this.exported = true
-                try {
-                    var subcircuit = await this.taskQueueStore.exportMagneticAsSubcircuit(this.magnetic, this.temperature, "SIMBA", jsimba);
-                    const filename = name.split(".")[0];
-                    var blob = new Blob([subcircuit], {
-                        type: 'text/csv; charset=utf-8'
-                    });
-                    download(blob, filename + "_with_OM_library.jsimba", "text/plain;charset=UTF-8");
-
-
-                } catch (error) {
-                    console.error(error);
-                } finally {
-                    this.exported = false
-                }
-            }
+        readSimbaFile() {
+            const input = this.$refs.simbaFileReader;
+            const file = input.files.item(0);
+            if (file == null) return undefined; // the user closed the file window
+            return this.exportCircuit(async () => {
+                const jsimba = await file.text();
+                input.value = ''; // the same file can be chosen again
+                const content = await this.taskQueueStore.exportMagneticAsSubcircuit(this.magnetic, this.temperature, "SIMBA", jsimba);
+                return { content, fileName: file.name.split(".")[0] + "_with_OM_library.jsimba", type: "text/plain;charset=UTF-8" };
+            });
         },
         onClick() {
             if (this.attachToFile) {
-                this.$refs.simbaFileReader.click()
-                this.exported = true
-                setTimeout(() => this.exported = false, 2000);
-
+                this.$refs.simbaFileReader.click();
+                return undefined;
             }
-            else {
-                // The export can take several seconds: the button stays disabled, with a spinner,
-                // until the file has been produced (ABT #2582).
-                this.exported = true
-                this.createSimbaSubcircuit().finally(() => { this.exported = false });
-            }
-        },
-        async createSimbaSubcircuit() {
-            try {
-                var subcircuit = await this.taskQueueStore.exportMagneticAsSubcircuit(this.magnetic, this.temperature, "SIMBA", "");
-                var blob = new Blob([subcircuit], {
-                    type: 'text/csv; charset=utf-8'
-                });
-                download(blob, this.magnetic.manufacturerInfo.reference + ".jsimba", "text/csv; charset=utf-8");
-
-            } catch (error) {
-                console.error(error);
-            }
+            return this.exportCircuit(async () => {
+                const fileName = this.circuitName() + ".jsimba";
+                const content = await this.taskQueueStore.exportMagneticAsSubcircuit(this.magnetic, this.temperature, "SIMBA", "");
+                return { content, fileName, type: "text/csv; charset=utf-8" };
+            });
         },
     }
 }
@@ -113,5 +76,6 @@ export default {
             <i v-if="exported" class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>
             {{ label ?? (attachToFile? 'Attach magnetic subcircuit to Simba simulation' : 'Download magnetic subcircuit for Simba') }} 
         </button>
+        <ExportFailure :message="exportError" :detail="exportErrorDetail" :dataTestLabel="dataTestLabel" />
     </div>
 </template>

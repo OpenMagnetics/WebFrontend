@@ -1,9 +1,11 @@
 <script setup>
-import { download, deepCopy } from 'WebSharedComponents/assets/js/utils.js'
+import { circuitExport } from './circuitExport.js'
+import ExportFailure from './ExportFailure.vue'
 import { useTaskQueueStore } from '../../stores/taskQueue'
 </script>
 <script>
 export default {
+    mixins: [circuitExport],
     props: {
         // The button's text where the page already says what the file is (Release).
         label: { type: String, default: null },
@@ -25,29 +27,15 @@ export default {
         },
     },
     data() {
-        const taskQueueStore = useTaskQueueStore();
-        return {
-            taskQueueStore,
-            exported: false,
-        }
+        return { taskQueueStore: useTaskQueueStore() };
     },
     methods: {
         onClick() {
-            this.exported = true;
-            setTimeout(() => this.createPlecsSubcircuit(), 20);
-            setTimeout(() => this.exported = false, 2000);
-        },
-        async createPlecsSubcircuit() {
-            try {
-                const magnetic = deepCopy(this.magnetic);
-                magnetic.manufacturerInfo.reference = magnetic.manufacturerInfo.reference.replaceAll(" ", "_").replaceAll("-", "_").replaceAll(".", "_").replaceAll(",", "_").replaceAll(":", "_").replaceAll("___", "_").replaceAll("__", "_");
-                var subcircuit = await this.taskQueueStore.exportMagneticAsSubcircuit(magnetic, this.temperature, "PLECS", "");
-                var blob = new Blob([subcircuit], { type: 'text/plain; charset=utf-8' });
-                const filename = magnetic.manufacturerInfo.reference;
-                download(blob, filename + ".plecs", "text/plain; charset=utf-8");
-            } catch (error) {
-                console.error(error);
-            }
+            return this.exportCircuit(async () => {
+                const { magnetic, fileName } = this.circuitMagnetic();
+                const content = await this.taskQueueStore.exportMagneticAsSubcircuit(magnetic, this.temperature, "PLECS", "");
+                return { content, fileName: fileName + ".plecs", type: "text/plain; charset=utf-8" };
+            });
         },
     }
 }
@@ -63,7 +51,9 @@ export default {
             :class="classProp"
             @click="onClick"
         >
+            <i v-if="exported" class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>
             {{ label ?? 'Download magnetic subcircuit for PLECS' }}
         </button>
+        <ExportFailure :message="exportError" :detail="exportErrorDetail" :dataTestLabel="dataTestLabel" />
     </div>
 </template>

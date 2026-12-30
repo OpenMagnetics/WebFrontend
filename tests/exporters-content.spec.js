@@ -284,3 +284,49 @@ test.describe('Exporter busy state — circuit simulators', () => {
     expect(await page.evaluate(() => window.__exportCalls)).toBe(1);
   });
 });
+
+// ── An export the engine refuses (ABT #3257) ──────────────────────────────
+
+test.describe('Exporter refusal — circuit simulators', () => {
+  test.describe.configure({ timeout: 120000 });
+
+  // The engine answers a refusal as the text "Exception: [CODE] ...". It used to be saved as the model: a .cir holding
+  // an error message, and nothing on the page. A material the engine does not know is refused by every simulator.
+  test('EC-REF1: a refused circuit export downloads nothing and says why, in every exporter', async ({ page }) => {
+    await setupCompleteMagnetic(page);
+    await openModal(page, 'Circuit-Simulators-exports-modal-button');
+    await page.evaluate(() => {
+      const mas = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas');
+      mas.mas.magnetic.core.functionalDescription.material = 'No such material';
+    });
+    const downloads = [];
+    page.on('download', (download) => downloads.push(download.suggestedFilename()));
+
+    for (const simulator of ['Simba', 'LtSpice', 'NgSpice', 'NL5', 'PLECS']) {
+      const button = page.getByRole('button', { name: `Download magnetic subcircuit for ${simulator}` });
+      await button.click();
+      const failure = button.locator('..').locator('[data-cy$="-export-error"]');
+      await expect(failure, simulator).toContainText(/The file was not downloaded: .*No such material/, { timeout: EXPORT_DOWNLOAD_TIMEOUT_MS });
+      await expect(failure, 'the words, without the engine\'s wrapping').not.toContainText('Exception');
+      await expect(button).toBeEnabled();
+    }
+    expect(downloads).toEqual([]);
+    await ss(page, 'REF1-refused');
+  });
+
+  // A design changed away from its catalogue part has no manufacturerInfo (user report #186): the export threw on the
+  // null and the click did nothing.
+  test('EC-REF2: a design without a part reference is exported under its core\'s name', async ({ page }) => {
+    await setupCompleteMagnetic(page);
+    const core = await page.evaluate(() => {
+      const mas = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('mas');
+      mas.mas.magnetic.manufacturerInfo = null;
+      return mas.mas.magnetic.core.name;
+    });
+    await openModal(page, 'Circuit-Simulators-exports-modal-button');
+    const button = page.locator('.p-dialog button').filter({ hasText: /subcircuit for NgSpice/i }).first();
+    const dl = await downloadToString(page, button, EXPORT_DOWNLOAD_TIMEOUT_MS);
+    expect(dl.filename.replace(/\.cir$/, '').replace(/[^a-z0-9]/gi, '')).toBe(core.replace(/[^a-z0-9]/gi, ''));
+    expect(dl.body).toMatch(/\.subckt/i);
+  });
+});
