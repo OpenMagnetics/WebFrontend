@@ -988,6 +988,46 @@ test.describe('Build bench', () => {
         expect(simulations.length, 'the same simulation asked for again').toBe(new Set(simulations).size);
     });
 
+    test('BENCH-44: the numbers stay on the strip while a coil just wound waits for its simulation', async ({ page }) => {
+        // ABT #4370: the wound coil is in the design before its simulation is asked for, and the strip was empty meanwhile;
+        // the loss density was empty until the engine gave the new part's box, which it does late here.
+        const before = await woundFlybackInBuilder(page);
+        const [first, second] = before.filter((section) => typeof section === 'string');
+        await switchDesignFlow(page);
+        const strip = page.locator(`[data-cy="${MB}-Bench-Results"]`);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        await windsDone(page);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        const numbers = await strip.locator('[data-value]').evaluateAll((cells) => cells.map((cell) => cell.dataset.cy));
+        expect(numbers).toContain(`${MB}-Bench-Results-lossDensity`);
+        await page.evaluate(`(() => {
+            window.__stripWhenWound = null;
+            const queue = ${store('magneticBuilderTaskQueue')};
+            const getMaximumDimensions = queue.getMaximumDimensions;
+            queue.getMaximumDimensions = async (...args) => {
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                return getMaximumDimensions.apply(queue, args);
+            };
+            queue.$onAction(({ name, args }) => {
+                if (name !== 'wound' || window.__stripWhenWound != null) return;
+                const strip = document.querySelector('[data-cy="${MB}-Bench-Results"]');
+                window.__stripWhenWound = { succeeded: args[0], outputs: strip.dataset.outputs, numbers: [...strip.querySelectorAll('[data-value]')].map((cell) => cell.dataset.cy) };
+            }, true);
+        })()`);
+        // Another order of the same windings: only the wind changes the design, as when an adviser's candidate is opened.
+        await page.locator(`[data-cy="${MB}-Bench-node-arrangement"]`).click();
+        const order = page.locator('[data-cy$="-SectionsInterleaving-text-input"]:visible').first();
+        await order.fill('2121');
+        await order.blur();
+        await page.waitForFunction(() => window.__stripWhenWound != null, null, { timeout: 60000 });
+        const whenWound = await page.evaluate(() => window.__stripWhenWound);
+        expect(whenWound.succeeded).toBe(true);
+        expect(whenWound.outputs).toBe('simulating');
+        expect(whenWound.numbers).toEqual(numbers);
+        await expect(strip).toHaveAttribute('data-outputs', 'current', { timeout: 120000 });
+        expect((await coilSections(page)).filter((section) => typeof section === 'string')).toEqual([second, first, second, first]);
+    });
+
     test('BENCH-10: with no design open, the bench leads to the converters of Specify', async ({ page }) => {
         await page.goto('/');
         await switchDesignFlow(page);
