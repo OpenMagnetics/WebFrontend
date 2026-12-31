@@ -115,8 +115,13 @@ test.describe('Build bench, the arrangement', () => {
         await cy(page, 'Arrange-whole').click();
         await expect(cy(page, 'InterlayerThickness-container')).toBeVisible();
         await expect(cy(page, 'TopOrLeftMargin-container')).toBeHidden();
+        await expect(cy(page, 'Arrange-winding-order-U')).toHaveText('U, back and forth');
+        await expect(cy(page, 'Arrange-winding-order-Z')).toHaveText('Z, back to the start');
+        await page.screenshot({ path: test.info().outputPath('uz.png') });
         await cy(page, 'Arrange-winding-order-U').click();
         await wound(page, (now) => now.bobbin.processedDescription.windingWindows[0].windingOrder, 'back and forth').toBe('U');
+        await cy(page, 'Arrange-winding-order-Z').click();
+        await wound(page, (now) => now.bobbin.processedDescription.windingWindows[0].windingOrder, 'back to the start').toBe('Z');
         await cy(page, 'Arrange-orientation-contiguous').click();
         await wound(page, (now) => new Set(conduction(now).map((section) => section.coordinates[1].toFixed(5))).size, 'one above another along the leg').toBe(3);
         await cy(page, 'Arrange-block-0').click();
